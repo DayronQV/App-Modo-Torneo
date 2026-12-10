@@ -19,7 +19,7 @@ export function HeroBanner({ height = 160, children }: { height?: number; childr
 
 const styles = StyleSheet.create({
   box: { overflow: 'hidden', borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border },
-  sky: { ...StyleSheet.absoluteFillObject, backgroundColor: '#0E1B2E' },
+  sky: { ...StyleSheet.absoluteFill, backgroundColor: '#0E1B2E' },
   grass: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%', backgroundColor: '#1D5A2B' },
   line: { position: 'absolute', left: 0, right: 0, bottom: '22%', height: 2, backgroundColor: '#E2E8F0', opacity: 0.7 },
   light: { position: 'absolute', top: '12%', width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFFFFF' },
