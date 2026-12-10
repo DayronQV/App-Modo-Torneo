@@ -1,0 +1,803 @@
+openapi: 3.1.1
+info:
+  title: Modo Torneo API
+  version: 1.0.0
+  description: |
+    Contrato de consultas, autenticación y registro de marcadores para Modo Torneo.
+    EXPO_PUBLIC_API_URL contiene el origen HTTPS sin sufijo. La app añade /api/v1
+    para las operaciones de negocio. El endpoint operativo /health usa la raíz.
+
+    Después del primer inicio de sesión, la app consulta el catálogo y descarga
+    el snapshot del torneo elegido. Guarda la descarga completa en SQLite bajo
+    usuario.id y torneo.id, con su revisión y generado_en, en una sola
+    transacción. Los listados, detalles y posiciones se consultan desde esa
+    copia. generado_en es la hora visible de la última descarga exitosa.
+    La interfaz muestra las fechas en America/Guayaquil.
+
+    Al recuperar la comunicación, Actualizar solicita un snapshot nuevo.
+    Permite una solicitud activa por cuenta y torneo. Una descarga válida de la
+    misma revisión puede renovar la fecha. Una revisión menor, una respuesta
+    inválida, un 5xx o un tiempo de espera conservan los datos y la fecha.
+    Si el catálogo confirma que la cuenta perdió acceso a un torneo o el
+    snapshot responde TORNEO_NO_ENCONTRADO, se invalida esa copia.
+
+    La app distingue falta de Internet, indisponibilidad del servidor y
+    respuestas inesperadas. Aplica un tiempo de espera de 8 segundos por
+    solicitud. Al cerrar sesión o cambiar de cuenta, cancela o descarta las
+    respuestas pendientes antes de persistir datos. Los registros excluyen
+    credenciales, tokens y datos sensibles.
+externalDocs:
+  description: Contrato acordado y criterios de la issue 1.
+  url: https://github.com/DayronQV/App-Modo-Torneo/issues/1
+servers:
+  - url: /
+    description: Origen del backend, con HTTPS en producción.
+security:
+  - BearerAuth: []
+tags:
+  - name: Operación
+    description: Comprobación de la API y su base de datos.
+  - name: Sesión
+    description: Autenticación, validación y revocación de sesiones.
+  - name: Torneos
+    description: Catálogo, partidos, clasificación y sincronización local.
+
+paths:
+  /health:
+    get:
+      tags: [Operación]
+      operationId: comprobarSalud
+      summary: Comprobar disponibilidad de FastAPI y PostgreSQL
+      security: []
+      responses:
+        '200':
+          description: La API puede consultar PostgreSQL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    const: ok
+              examples:
+                disponible:
+                  value: {status: ok}
+        '503':
+          description: PostgreSQL no está disponible. Este endpoint conserva el formato operativo existente.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [detail]
+                properties:
+                  detail:
+                    type: string
+              examples:
+                noDisponible:
+                  value: {detail: Base de datos no disponible}
+
+  /api/v1/auth/login:
+    post:
+      tags: [Sesión]
+      operationId: iniciarSesion
+      summary: Iniciar sesión
+      description: |
+        Normaliza el correo eliminando espacios exteriores y convirtiéndolo a
+        minúsculas. Compara la contraseña tal como se recibió usando el hash
+        Argon2id. Emite un token opaco aleatorio y conserva su hash, vencimiento
+        y estado de revocación. La sesión online dura siete días desde el inicio.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SolicitudLogin' }
+            examples:
+              credenciales: { $ref: '#/components/examples/SolicitudLogin' }
+      responses:
+        '200':
+          description: Token Bearer y sesión inicializada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaLogin' }
+              examples:
+                loginCorrecto: { $ref: '#/components/examples/RespuestaLogin' }
+        '401': { $ref: '#/components/responses/CredencialesInvalidas' }
+        '422': { $ref: '#/components/responses/Validacion' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+        '503': { $ref: '#/components/responses/ServicioNoDisponible' }
+
+  /api/v1/auth/session:
+    get:
+      tags: [Sesión]
+      operationId: consultarSesion
+      summary: Validar la sesión y renovar el plazo de lectura offline
+      description: |
+        Conserva el token y su vencimiento online. Actualiza acceso_offline_hasta
+        al menor valor entre el vencimiento online y 48 horas desde esta
+        validación exitosa. Con red, la app intenta validar al reabrir y antes
+        de actualizar. Mientras tanto, puede mostrar una copia local si tiene
+        una descarga de la cuenta y el torneo y ambos plazos siguen vigentes.
+        Un fallo de comunicación conserva ese acceso. Una sesión inválida o
+        vencida obliga a limpiar la sesión local y bloquear los datos privados.
+      responses:
+        '200':
+          description: Sesión vigente y plazo offline actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaSesion' }
+              examples:
+                sesionVigente: { $ref: '#/components/examples/RespuestaSesion' }
+        '401': { $ref: '#/components/responses/SesionNoValida' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+        '503': { $ref: '#/components/responses/ServicioNoDisponible' }
+    delete:
+      tags: [Sesión]
+      operationId: cerrarSesion
+      summary: Revocar la sesión vigente
+      description: |
+        La app guarda el token y la identidad de sesión en SecureStore. Al
+        cerrar sesión, limpia inmediatamente las credenciales, el estado de
+        navegación y la copia privada de la cuenta. Si hay comunicación y la
+        sesión es válida, también solicita su revocación. El cierre local
+        funciona offline y la siguiente conexión requiere iniciar sesión.
+      responses:
+        '204':
+          description: Sesión revocada. La respuesta no tiene cuerpo.
+        '401': { $ref: '#/components/responses/SesionNoValida' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+        '503': { $ref: '#/components/responses/ServicioNoDisponible' }
+
+  /api/v1/torneos:
+    get:
+      tags: [Torneos]
+      operationId: listarTorneos
+      summary: Listar torneos de la cuenta
+      description: |
+        Incluye solo los torneos en los que participa la cuenta. Ordena por
+        nombre y por ID como desempate. Una cuenta sin torneos recibe un
+        arreglo vacío.
+      responses:
+        '200':
+          description: Catálogo de torneos accesibles.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaTorneos' }
+              examples:
+                catalogo: { $ref: '#/components/examples/RespuestaTorneos' }
+                catalogoVacio:
+                  value: {torneos: []}
+        '401': { $ref: '#/components/responses/SesionNoValida' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+        '503': { $ref: '#/components/responses/ServicioNoDisponible' }
+
+  /api/v1/torneos/{torneo_id}/calendario:
+    parameters:
+      - $ref: '#/components/parameters/TorneoId'
+    get:
+      tags: [Torneos]
+      operationId: consultarCalendario
+      summary: Consultar el calendario por jornadas
+      description: |
+        Requiere pertenecer al torneo. Ordena las jornadas por número y los
+        partidos de cada jornada por inicio_en e ID.
+      responses:
+        '200':
+          description: Jornadas y partidos del torneo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaCalendario' }
+              examples:
+                calendario: { $ref: '#/components/examples/RespuestaCalendario' }
+        '401': { $ref: '#/components/responses/SesionNoValida' }
+        '404': { $ref: '#/components/responses/TorneoNoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+        '503': { $ref: '#/components/responses/ServicioNoDisponible' }
+
+  /api/v1/torneos/{torneo_id}/partidos/{partido_id}:
+    parameters:
+      - $ref: '#/components/parameters/TorneoId'
+      - $ref: '#/components/parameters/PartidoId'
+    get:
+      tags: [Torneos]
+      operationId: consultarPartido
+      summary: Consultar el detalle de un partido
+      description: Requiere pertenecer al torneo. El partido debe pertenecer al torneo indicado.
+      responses:
+        '200':
+          description: Detalle con estado, goles y versión del partido.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaPartido' }
+              examples:
+                partido: { $ref: '#/components/examples/RespuestaPartido' }
+        '401': { $ref: '#/components/responses/SesionNoValida' }
+        '404': { $ref: '#/components/responses/TorneoOPartidoNoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+        '503': { $ref: '#/components/responses/ServicioNoDisponible' }
+
+  /api/v1/torneos/{torneo_id}/tabla:
+    parameters:
+      - $ref: '#/components/parameters/TorneoId'
+    get:
+      tags: [Torneos]
+      operationId: consultarTabla
+      summary: Consultar la tabla de posiciones
+      description: |
+        Requiere pertenecer al torneo. Incluye a todos los equipos inscritos
+        y solo cuenta partidos finalizados. Una victoria suma tres puntos,
+        un empate uno y una derrota cero. Ordena de mayor a menor por puntos,
+        diferencia de goles y goles a favor. Si persiste el empate, ordena
+        por código de equipo ascendente.
+      responses:
+        '200':
+          description: Posiciones calculadas y ordenadas por el servidor.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaTabla' }
+              examples:
+                tablaInicial: { $ref: '#/components/examples/RespuestaTabla' }
+        '401': { $ref: '#/components/responses/SesionNoValida' }
+        '404': { $ref: '#/components/responses/TorneoNoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+        '503': { $ref: '#/components/responses/ServicioNoDisponible' }
+
+  /api/v1/torneos/{torneo_id}/snapshot:
+    parameters:
+      - $ref: '#/components/parameters/TorneoId'
+    get:
+      tags: [Torneos]
+      operationId: descargarSnapshot
+      summary: Descargar el torneo completo para su lectura offline
+      description: |
+        Requiere pertenecer al torneo. Lee torneo, equipos, jornadas y tabla
+        desde una misma vista consistente de PostgreSQL. Respeta los mismos
+        órdenes de calendario y tabla que las consultas individuales.
+        Incluye generado_en como hora UTC de la descarga.
+      responses:
+        '200':
+          description: Copia consistente del torneo para SQLite.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotTorneo' }
+              examples:
+                torneoProgramado: { $ref: '#/components/examples/SnapshotTorneo' }
+        '401': { $ref: '#/components/responses/SesionNoValida' }
+        '404': { $ref: '#/components/responses/TorneoNoEncontrado' }
+        '422': { $ref: '#/components/responses/Validacion' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+        '503': { $ref: '#/components/responses/ServicioNoDisponible' }
+
+  /api/v1/torneos/{torneo_id}/partidos/{partido_id}/resultado:
+    parameters:
+      - $ref: '#/components/parameters/TorneoId'
+      - $ref: '#/components/parameters/PartidoId'
+    put:
+      tags: [Torneos]
+      operationId: guardarResultado
+      summary: Registrar o corregir el marcador de un partido
+      description: |
+        Solo un organizador miembro del torneo puede escribir. Si el marcador
+        enviado ya es el resultado confirmado, devuelve el estado actual sin
+        incrementar versiones. Si el marcador difiere, versión esperada debe
+        coincidir con la versión vigente o se responde CONFLICTO_VERSION.
+
+        Validar la versión y escribir bajo la misma transacción mediante
+        bloqueo de fila o actualización condicional. La transacción confirma
+        los goles, marca el partido como finalizado e incrementa su versión y
+        la revisión del torneo. Cada partido cuenta una sola vez en la tabla.
+
+        La app confirma el guardado tras un 200 válido y solicita un snapshot.
+        Si esa descarga falla, informa que el marcador se guardó pero la copia
+        local sigue pendiente de actualización. Ante un envío sin respuesta,
+        indica que el marcador no se confirmó y conserva la copia anterior.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SolicitudResultado' }
+            examples:
+              marcador: { $ref: '#/components/examples/SolicitudResultado' }
+      responses:
+        '200':
+          description: Marcador confirmado y revisión actual del torneo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespuestaResultado' }
+              examples:
+                marcadorConfirmado: { $ref: '#/components/examples/RespuestaResultado' }
+        '401': { $ref: '#/components/responses/SesionNoValida' }
+        '403': { $ref: '#/components/responses/PermisoDenegado' }
+        '404': { $ref: '#/components/responses/TorneoOPartidoNoEncontrado' }
+        '409': { $ref: '#/components/responses/ConflictoVersion' }
+        '422': { $ref: '#/components/responses/Validacion' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+        '503': { $ref: '#/components/responses/ServicioNoDisponible' }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Token opaco emitido al iniciar sesión.
+
+  parameters:
+    TorneoId:
+      name: torneo_id
+      in: path
+      required: true
+      description: ID del torneo al que pertenece la cuenta.
+      schema: { $ref: '#/components/schemas/Identificador' }
+      example: '00000000-0000-4000-8000-000000000010'
+    PartidoId:
+      name: partido_id
+      in: path
+      required: true
+      description: ID de un partido del torneo indicado.
+      schema: { $ref: '#/components/schemas/Identificador' }
+      example: '00000000-0000-4000-8000-000000000201'
+
+  schemas:
+    Identificador:
+      type: string
+      format: uuid
+    FechaUtc:
+      type: string
+      format: date-time
+      pattern: '(Z|\+00:00)$'
+      description: Fecha y hora ISO 8601 en UTC.
+    EnteroPositivo:
+      type: integer
+      minimum: 1
+    EnteroNoNegativo:
+      type: integer
+      minimum: 0
+    Goles:
+      type: integer
+      minimum: 0
+      maximum: 99
+    SolicitudLogin:
+      type: object
+      required: [correo, contrasena]
+      properties:
+        correo:
+          type: string
+          minLength: 1
+          description: Dirección de correo que el servidor normaliza antes de validarla.
+        contrasena:
+          type: string
+          minLength: 1
+          writeOnly: true
+    RespuestaLogin:
+      type: object
+      required: [token, tipo_token, sesion]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          description: Token opaco. Guardar en SecureStore y excluir de los registros.
+        tipo_token:
+          const: Bearer
+        sesion: { $ref: '#/components/schemas/Sesion' }
+    RespuestaSesion:
+      type: object
+      required: [sesion]
+      properties:
+        sesion: { $ref: '#/components/schemas/Sesion' }
+    Sesion:
+      type: object
+      required: [usuario, expira_en, acceso_offline_hasta]
+      properties:
+        usuario: { $ref: '#/components/schemas/Usuario' }
+        expira_en:
+          $ref: '#/components/schemas/FechaUtc'
+          description: Vencimiento online. Siete días desde el login.
+        acceso_offline_hasta:
+          $ref: '#/components/schemas/FechaUtc'
+          description: Menor valor entre expira_en y 48 horas desde la última validación exitosa.
+    Usuario:
+      type: object
+      required: [id, nombre, correo, rol]
+      properties:
+        id: { $ref: '#/components/schemas/Identificador' }
+        nombre:
+          type: string
+        correo:
+          type: string
+          format: email
+        rol:
+          type: string
+          enum: [participante, organizador]
+    Torneo:
+      type: object
+      required: [id, nombre, zona_horaria, revision]
+      properties:
+        id: { $ref: '#/components/schemas/Identificador' }
+        nombre:
+          type: string
+        zona_horaria:
+          const: America/Guayaquil
+        revision:
+          $ref: '#/components/schemas/EnteroPositivo'
+          description: Incrementa cuando cambian datos visibles del torneo, incluidos equipos, calendario y marcadores.
+    Equipo:
+      type: object
+      required: [id, nombre, codigo]
+      properties:
+        id: { $ref: '#/components/schemas/Identificador' }
+        nombre:
+          type: string
+        codigo:
+          type: string
+          pattern: '^[A-Z0-9]+$'
+          description: Código alfanumérico único dentro del torneo.
+    Jornada:
+      type: object
+      required: [numero, partidos]
+      properties:
+        numero: { $ref: '#/components/schemas/EnteroPositivo' }
+        partidos:
+          type: array
+          items: { $ref: '#/components/schemas/Partido' }
+    Partido:
+      type: object
+      description: Los equipos local y visitante deben ser distintos y pertenecer al mismo torneo.
+      required:
+        - id
+        - torneo_id
+        - equipo_local_id
+        - equipo_visitante_id
+        - jornada
+        - inicio_en
+        - actualizado_en
+        - estado
+        - goles_local
+        - goles_visitante
+        - version
+      properties:
+        id: { $ref: '#/components/schemas/Identificador' }
+        torneo_id: { $ref: '#/components/schemas/Identificador' }
+        equipo_local_id: { $ref: '#/components/schemas/Identificador' }
+        equipo_visitante_id: { $ref: '#/components/schemas/Identificador' }
+        jornada: { $ref: '#/components/schemas/EnteroPositivo' }
+        inicio_en: { $ref: '#/components/schemas/FechaUtc' }
+        actualizado_en: { $ref: '#/components/schemas/FechaUtc' }
+        estado:
+          type: string
+          enum: [programado, finalizado]
+        goles_local:
+          oneOf:
+            - $ref: '#/components/schemas/Goles'
+            - type: 'null'
+        goles_visitante:
+          oneOf:
+            - $ref: '#/components/schemas/Goles'
+            - type: 'null'
+        version: { $ref: '#/components/schemas/EnteroPositivo' }
+      if:
+        required: [estado]
+        properties:
+          estado:
+            const: programado
+      then:
+        properties:
+          goles_local:
+            type: 'null'
+          goles_visitante:
+            type: 'null'
+      else:
+        properties:
+          goles_local: { $ref: '#/components/schemas/Goles' }
+          goles_visitante: { $ref: '#/components/schemas/Goles' }
+    Posicion:
+      type: object
+      required: [posicion, equipo_id, pj, pg, pe, pp, gf, gc, dg, puntos]
+      properties:
+        posicion: { $ref: '#/components/schemas/EnteroPositivo' }
+        equipo_id: { $ref: '#/components/schemas/Identificador' }
+        pj: { $ref: '#/components/schemas/EnteroNoNegativo' }
+        pg: { $ref: '#/components/schemas/EnteroNoNegativo' }
+        pe: { $ref: '#/components/schemas/EnteroNoNegativo' }
+        pp: { $ref: '#/components/schemas/EnteroNoNegativo' }
+        gf: { $ref: '#/components/schemas/EnteroNoNegativo' }
+        gc: { $ref: '#/components/schemas/EnteroNoNegativo' }
+        dg:
+          type: integer
+          description: Goles a favor menos goles en contra.
+        puntos: { $ref: '#/components/schemas/EnteroNoNegativo' }
+    RespuestaTorneos:
+      type: object
+      required: [torneos]
+      properties:
+        torneos:
+          type: array
+          items: { $ref: '#/components/schemas/Torneo' }
+    RespuestaCalendario:
+      type: object
+      required: [jornadas]
+      properties:
+        jornadas:
+          type: array
+          items: { $ref: '#/components/schemas/Jornada' }
+    RespuestaPartido:
+      type: object
+      required: [partido]
+      properties:
+        partido: { $ref: '#/components/schemas/Partido' }
+    RespuestaTabla:
+      type: object
+      required: [tabla]
+      properties:
+        tabla:
+          type: array
+          items: { $ref: '#/components/schemas/Posicion' }
+    SnapshotTorneo:
+      type: object
+      required: [torneo, equipos, jornadas, tabla, generado_en]
+      properties:
+        torneo: { $ref: '#/components/schemas/Torneo' }
+        equipos:
+          type: array
+          items: { $ref: '#/components/schemas/Equipo' }
+        jornadas:
+          type: array
+          items: { $ref: '#/components/schemas/Jornada' }
+        tabla:
+          type: array
+          items: { $ref: '#/components/schemas/Posicion' }
+        generado_en: { $ref: '#/components/schemas/FechaUtc' }
+    SolicitudResultado:
+      type: object
+      required: [goles_local, goles_visitante, version_esperada]
+      properties:
+        goles_local: { $ref: '#/components/schemas/Goles' }
+        goles_visitante: { $ref: '#/components/schemas/Goles' }
+        version_esperada:
+          $ref: '#/components/schemas/EnteroPositivo'
+          description: Versión del partido que el usuario está viendo.
+    RespuestaResultado:
+      type: object
+      required: [partido, revision_torneo]
+      properties:
+        partido: { $ref: '#/components/schemas/Partido' }
+        revision_torneo: { $ref: '#/components/schemas/EnteroPositivo' }
+    ErrorApi:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [codigo, mensaje, detalles]
+          properties:
+            codigo:
+              type: string
+              enum:
+                - CREDENCIALES_INVALIDAS
+                - SESION_INVALIDA
+                - SESION_EXPIRADA
+                - PERMISO_DENEGADO
+                - TORNEO_NO_ENCONTRADO
+                - PARTIDO_NO_ENCONTRADO
+                - CONFLICTO_VERSION
+                - VALIDACION
+                - ERROR_INTERNO
+                - SERVICIO_NO_DISPONIBLE
+            mensaje:
+              type: string
+            detalles:
+              type: array
+              description: Lista vacía cuando el error no corresponde a campos específicos.
+              items:
+                type: object
+                required: [campo, motivo]
+                properties:
+                  campo:
+                    type: string
+                  motivo:
+                    type: string
+
+  responses:
+    CredencialesInvalidas:
+      description: CREDENCIALES_INVALIDAS. Mostrar el mismo mensaje para correo o contraseña incorrectos.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorApi' }
+          examples:
+            credencialesInvalidas:
+              value:
+                error: {codigo: CREDENCIALES_INVALIDAS, mensaje: Credenciales incorrectas., detalles: []}
+    SesionNoValida:
+      description: SESION_INVALIDA si el token está ausente o revocado. SESION_EXPIRADA si venció. Pedir autenticación.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorApi' }
+          examples:
+            sesionInvalida:
+              value:
+                error: {codigo: SESION_INVALIDA, mensaje: Inicia sesión para continuar., detalles: []}
+            sesionExpirada:
+              value:
+                error: {codigo: SESION_EXPIRADA, mensaje: Tu sesión venció., detalles: []}
+    PermisoDenegado:
+      description: PERMISO_DENEGADO. El rol carece de permiso para registrar marcadores. Mantener la consulta si la sesión sigue vigente.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorApi' }
+          examples:
+            permisoDenegado:
+              value:
+                error: {codigo: PERMISO_DENEGADO, mensaje: Solo el organizador puede registrar marcadores., detalles: []}
+    TorneoNoEncontrado:
+      description: TORNEO_NO_ENCONTRADO. El torneo no existe o la cuenta no pertenece a él. Si falla el snapshot, invalidar su copia local.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorApi' }
+          examples:
+            torneoNoEncontrado: { $ref: '#/components/examples/TorneoNoEncontrado' }
+    TorneoOPartidoNoEncontrado:
+      description: TORNEO_NO_ENCONTRADO o PARTIDO_NO_ENCONTRADO. Mostrar que el recurso no está disponible.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorApi' }
+          examples:
+            torneoNoEncontrado: { $ref: '#/components/examples/TorneoNoEncontrado' }
+            partidoNoEncontrado:
+              value:
+                error: {codigo: PARTIDO_NO_ENCONTRADO, mensaje: El partido no está disponible., detalles: []}
+    ConflictoVersion:
+      description: CONFLICTO_VERSION. La versión enviada ya no está vigente. Actualizar el detalle y pedir que se revise el resultado.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorApi' }
+          examples:
+            conflictoVersion:
+              value:
+                error: {codigo: CONFLICTO_VERSION, mensaje: El partido cambió. Consulta el resultado actualizado., detalles: []}
+    Validacion:
+      description: VALIDACION. FastAPI devuelve los detalles de los campos inválidos con el formato común de error.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorApi' }
+          examples:
+            marcadorInvalido: { $ref: '#/components/examples/ErrorValidacion' }
+    ErrorInterno:
+      description: ERROR_INTERNO. Informar el fallo y conservar los datos locales.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorApi' }
+          examples:
+            errorInterno:
+              value:
+                error: {codigo: ERROR_INTERNO, mensaje: La operación no pudo completarse., detalles: []}
+    ServicioNoDisponible:
+      description: SERVICIO_NO_DISPONIBLE. Mantener la copia local y permitir reintentar.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorApi' }
+          examples:
+            servicioNoDisponible:
+              value:
+                error: {codigo: SERVICIO_NO_DISPONIBLE, mensaje: El servicio no está disponible., detalles: []}
+
+  examples:
+    SolicitudLogin:
+      value:
+        correo: organizador@example.com
+        contrasena: '<contrasena-de-demostracion>'
+    RespuestaLogin:
+      value:
+        token: '<token-opaco>'
+        tipo_token: Bearer
+        sesion:
+          usuario: &organizadorEjemplo
+            id: '00000000-0000-4000-8000-000000000001'
+            nombre: Organizador de ejemplo
+            correo: organizador@example.com
+            rol: organizador
+          expira_en: '2026-12-17T15:00:00Z'
+          acceso_offline_hasta: '2026-12-12T15:00:00Z'
+    RespuestaSesion:
+      value:
+        sesion:
+          usuario: *organizadorEjemplo
+          expira_en: '2026-12-17T15:00:00Z'
+          acceso_offline_hasta: '2026-12-12T16:00:00Z'
+    RespuestaTorneos:
+      value:
+        torneos:
+          - &torneoEjemplo
+            id: '00000000-0000-4000-8000-000000000010'
+            nombre: Copa Universitaria
+            zona_horaria: America/Guayaquil
+            revision: 3
+    RespuestaCalendario:
+      value:
+        jornadas: &jornadasEjemplo
+          - numero: 1
+            partidos:
+              - &partidoProgramadoEjemplo
+                id: '00000000-0000-4000-8000-000000000201'
+                torneo_id: '00000000-0000-4000-8000-000000000010'
+                equipo_local_id: '00000000-0000-4000-8000-000000000101'
+                equipo_visitante_id: '00000000-0000-4000-8000-000000000102'
+                jornada: 1
+                inicio_en: '2026-12-10T21:00:00Z'
+                actualizado_en: '2026-12-10T15:00:00Z'
+                estado: programado
+                goles_local: null
+                goles_visitante: null
+                version: 1
+    RespuestaPartido:
+      value:
+        partido: *partidoProgramadoEjemplo
+    RespuestaTabla:
+      value:
+        tabla: &tablaInicialEjemplo
+          - posicion: 1
+            equipo_id: '00000000-0000-4000-8000-000000000101'
+            pj: 0
+            pg: 0
+            pe: 0
+            pp: 0
+            gf: 0
+            gc: 0
+            dg: 0
+            puntos: 0
+          - posicion: 2
+            equipo_id: '00000000-0000-4000-8000-000000000102'
+            pj: 0
+            pg: 0
+            pe: 0
+            pp: 0
+            gf: 0
+            gc: 0
+            dg: 0
+            puntos: 0
+    SnapshotTorneo:
+      value:
+        torneo: *torneoEjemplo
+        equipos:
+          - id: '00000000-0000-4000-8000-000000000101'
+            nombre: Halcones
+            codigo: HAL
+          - id: '00000000-0000-4000-8000-000000000102'
+            nombre: Lobos
+            codigo: LOB
+        jornadas: *jornadasEjemplo
+        tabla: *tablaInicialEjemplo
+        generado_en: '2026-12-10T15:05:00Z'
+    SolicitudResultado:
+      value:
+        goles_local: 2
+        goles_visitante: 1
+        version_esperada: 1
+    RespuestaResultado:
+      value:
+        partido:
+          id: '00000000-0000-4000-8000-000000000201'
+          torneo_id: '00000000-0000-4000-8000-000000000010'
+          equipo_local_id: '00000000-0000-4000-8000-000000000101'
+          equipo_visitante_id: '00000000-0000-4000-8000-000000000102'
+          jornada: 1
+          inicio_en: '2026-12-10T21:00:00Z'
+          actualizado_en: '2026-12-10T22:40:00Z'
+          estado: finalizado
+          goles_local: 2
+          goles_visitante: 1
+          version: 2
+        revision_torneo: 4
+    TorneoNoEncontrado:
+      value:
+        error: {codigo: TORNEO_NO_ENCONTRADO, mensaje: El torneo no está disponible., detalles: []}
+    ErrorValidacion:
+      value:
+        error:
+          codigo: VALIDACION
+          mensaje: Corrige los datos enviados.
+          detalles:
+            - campo: goles_local
+              motivo: Debe ser un entero entre 0 y 99.
