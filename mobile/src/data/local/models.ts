@@ -17,7 +17,7 @@ const teamSchema = z.object({
   nombre: z.string(),
   codigo: z.string().regex(/^[A-Z0-9]+$/),
 });
-const matchSchema = z.object({
+export const matchSchema = z.object({
   id: accountIdSchema,
   torneo_id: accountIdSchema,
   equipo_local_id: accountIdSchema,
@@ -33,8 +33,8 @@ const matchSchema = z.object({
   .refine((match) => match.estado === 'programado'
     ? match.goles_local === null && match.goles_visitante === null
     : match.goles_local !== null && match.goles_visitante !== null);
-const roundSchema = z.object({ numero: positive, partidos: z.array(matchSchema) });
-const standingSchema = z.object({
+export const roundSchema = z.object({ numero: positive, partidos: z.array(matchSchema) });
+export const standingSchema = z.object({
   posicion: positive,
   equipo_id: accountIdSchema,
   pj: nonnegative,
