@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DEFAULT_TORNEO_ID } from '@/config/placeholders';
+import { loadDefaultTournamentId, useLocalRead } from '@/features/torneos';
 import { colors, minTouchSize, spacing } from '@/theme';
 import { AppText } from './AppText';
 
@@ -32,13 +32,17 @@ export function TabBar() {
   const pathname = usePathname();
   const { torneoId } = useGlobalSearchParams<{ torneoId?: string }>();
   const insets = useSafeAreaInsets();
-  const id = torneoId ?? DEFAULT_TORNEO_ID;
+  // Without a tournament in the route, use the account's most recent one from SQLite.
+  const { state } = useLocalRead(loadDefaultTournamentId, [pathname]);
+  const fallbackId = state.kind === 'ok' ? state.value : null;
+  const id = torneoId ?? fallbackId;
   const current = activeTab(pathname);
 
+  // With no tournament at all, the tabs lead to the list, which explains the empty state.
   const hrefs: Record<TabKey, Href> = {
     torneos: '/torneos',
-    calendario: { pathname: '/torneos/[torneoId]/calendario', params: { torneoId: id } },
-    tabla: { pathname: '/torneos/[torneoId]/tabla', params: { torneoId: id } },
+    calendario: id ? { pathname: '/torneos/[torneoId]/calendario', params: { torneoId: id } } : '/torneos',
+    tabla: id ? { pathname: '/torneos/[torneoId]/tabla', params: { torneoId: id } } : '/torneos',
     cuenta: '/cuenta',
   };
 

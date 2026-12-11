@@ -128,6 +128,7 @@ test('match detail keeps id and version, and reports unknown matches', async () 
   assert.equal(detail.state, 'ready');
   assert.equal(detail.match.id, M1);
   assert.equal(detail.match.version, 3);
+  assert.deepEqual([detail.match.homeGoals, detail.match.awayGoals], [2, 1]);
   assert.equal(detail.match.kickoffWithWeekday, 'Jue 10 dic · 16:00');
   assert.equal(detail.lastUpdate, '10 dic 2026, 15:40');
   const missing = await loadMatchDetail(fakeRepository(), T1, '00000000-0000-4000-8000-0000000009ff');

@@ -1,48 +1,81 @@
-import { StyleSheet, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppHeader, AppText, Card, OfflineNotice, Screen, TeamBadge } from '@/components';
-import { placeholderLastUpdate, placeholderStandings, placeholderTournament } from '@/data/placeholder';
+import { AppHeader, AppText, Card, Screen, TeamBadge } from '@/components';
+import { EmptyState, loadStandings, NotDownloadedState, ReadBoundary, useLocalRead } from '@/features/torneos';
 import { colors, fonts } from '@/theme';
 
-// Placeholder: real connectivity state comes with the offline work (issue #11).
-const SHOW_OFFLINE_NOTICE = true;
+const columns = [
+  { key: 'played', label: 'PJ' },
+  { key: 'won', label: 'PG' },
+  { key: 'drawn', label: 'PE' },
+  { key: 'lost', label: 'PP' },
+  { key: 'goalsFor', label: 'GF' },
+  { key: 'goalsAgainst', label: 'GC' },
+  { key: 'goalDifference', label: 'DG' },
+  { key: 'points', label: 'Pts' },
+] as const;
 
 export default function Tabla() {
+  const { torneoId } = useLocalSearchParams<{ torneoId: string }>();
+  const read = useLocalRead((repository) => loadStandings(repository, torneoId), [torneoId]);
+
   return (
     <Screen>
       <AppHeader showBack backHref="/torneos" />
-      <View>
-        <AppText variant="label">{placeholderTournament.name}</AppText>
-        <AppText variant="title" accessibilityRole="header">
-          Tabla de posiciones
-        </AppText>
-      </View>
+      <ReadBoundary read={read} reload={read.reload}>
+        {(table) => {
+          if (table.state === 'not-downloaded') return <NotDownloadedState />;
+          return (
+            <>
+              <View>
+                <AppText variant="label">{table.tournamentName}</AppText>
+                <AppText variant="title" accessibilityRole="header">
+                  Tabla de posiciones
+                </AppText>
+              </View>
 
-      {SHOW_OFFLINE_NOTICE ? <OfflineNotice lastUpdate={placeholderLastUpdate} /> : null}
+              {table.empty ? (
+                <EmptyState title="Sin posiciones" detail="La copia guardada todavía no tiene tabla de posiciones." />
+              ) : (
+                <Card style={styles.table}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View>
+                      <View style={[styles.row, styles.head]}>
+                        <AppText variant="label" style={styles.pos}> </AppText>
+                        <AppText variant="label" style={styles.team}>Equipo</AppText>
+                        {columns.map((column) => (
+                          <AppText key={column.key} variant="label" style={styles.num}>{column.label}</AppText>
+                        ))}
+                      </View>
+                      {table.rows.map((row, i) => (
+                        <View key={row.team.id} style={[styles.row, i > 0 && styles.divider]}>
+                          <AppText style={styles.pos}>{row.position}</AppText>
+                          <View style={[styles.team, styles.teamCell]}>
+                            <TeamBadge team={row.team} size={30} />
+                            <AppText style={styles.teamName} numberOfLines={1}>{row.team.name}</AppText>
+                          </View>
+                          {columns.map((column) => (
+                            <AppText
+                              key={column.key}
+                              style={[styles.num, column.key === 'points' && styles.points]}>
+                              {row[column.key]}
+                            </AppText>
+                          ))}
+                        </View>
+                      ))}
+                    </View>
+                  </ScrollView>
+                </Card>
+              )}
 
-      <Card style={styles.table}>
-        <View style={[styles.row, styles.head]}>
-          <AppText variant="label" style={styles.pos}> </AppText>
-          <AppText variant="label" style={styles.team}>Equipo</AppText>
-          <AppText variant="label" style={styles.num}>PJ</AppText>
-          <AppText variant="label" style={styles.num}>Pts</AppText>
-        </View>
-        {placeholderStandings.map((row, i) => (
-          <View key={row.team.id} style={[styles.row, i > 0 && styles.divider]}>
-            <AppText style={styles.pos}>{i + 1}</AppText>
-            <View style={[styles.team, styles.teamCell]}>
-              <TeamBadge team={row.team} size={34} />
-              <AppText style={styles.teamName}>{row.team.name}</AppText>
-            </View>
-            <AppText style={styles.num}>{row.played}</AppText>
-            <AppText style={[styles.num, styles.points]}>{row.points}</AppText>
-          </View>
-        ))}
-      </Card>
-
-      <AppText variant="muted" style={styles.italic}>
-        Última actualización: {placeholderLastUpdate}
-      </AppText>
+              <AppText variant="muted" style={styles.italic}>
+                Última actualización: {table.lastUpdate}
+              </AppText>
+            </>
+          );
+        }}
+      </ReadBoundary>
     </Screen>
   );
 }
@@ -53,10 +86,10 @@ const styles = StyleSheet.create({
   head: { backgroundColor: colors.surfaceRaised },
   divider: { borderTopWidth: 1, borderTopColor: colors.border },
   pos: { width: 28, fontSize: 18 },
-  team: { flex: 1 },
-  teamCell: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  teamName: { fontSize: 18, fontWeight: '600' },
-  num: { width: 48, textAlign: 'center', fontSize: 18, color: colors.text },
-  points: { fontFamily: fonts.displayHeavy, fontSize: 22 },
+  team: { width: 150 },
+  teamCell: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  teamName: { fontSize: 17, fontWeight: '600', flexShrink: 1 },
+  num: { width: 42, textAlign: 'center', fontSize: 17, color: colors.text },
+  points: { fontFamily: fonts.displayHeavy, fontSize: 21 },
   italic: { fontStyle: 'italic' },
 });

@@ -34,6 +34,8 @@ export type MatchView = {
   statusLabel: string;
   /** "2 – 1" when finished, otherwise null. */
   scoreLabel: string | null;
+  homeGoals: number | null;
+  awayGoals: number | null;
   /** Kept for the score registration (issue #14). */
   version: number;
 };
@@ -50,6 +52,8 @@ export function toMatchView(match: Match, teams: Map<string, Team>): MatchView {
     kickoffWithWeekday: formatKickoff(match.inicio_en, { weekday: true }),
     status,
     statusLabel: MATCH_STATUS_LABELS[status],
+    homeGoals: finished ? match.goles_local : null,
+    awayGoals: finished ? match.goles_visitante : null,
     scoreLabel: finished ? `${match.goles_local} – ${match.goles_visitante}` : null,
     version: match.version,
   };
