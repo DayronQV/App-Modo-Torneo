@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, PrimaryButton, Screen, TeamBadge } from '@/components';
 import { findMatch, placeholderTournament } from '@/data/placeholder';
+import { useSession } from '@/features/auth';
 import { colors, fonts, minTouchSize, radii } from '@/theme';
 
 function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
@@ -33,9 +34,15 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
 
 export default function RegistrarResultado() {
   const { torneoId, partidoId } = useLocalSearchParams<{ torneoId: string; partidoId: string }>();
+  const { isOrganizer } = useSession();
   const match = findMatch(partidoId);
   const [home, setHome] = useState(match.score?.[0] ?? 0);
   const [away, setAway] = useState(match.score?.[1] ?? 0);
+
+  // Only organizers register results; the server enforces it again (issue #14).
+  if (!isOrganizer) {
+    return <Redirect href={{ pathname: '/torneos/[torneoId]/partidos/[partidoId]', params: { torneoId, partidoId } }} />;
+  }
 
   return (
     <Screen>

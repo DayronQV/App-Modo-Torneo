@@ -4,10 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { AppText, Brand, Card, HeroBanner, PrimaryButton, Screen, SectionTitle, TeamBadge } from '@/components';
 import { placeholderMatches, placeholderTournament } from '@/data/placeholder';
+import { useSession } from '@/features/auth';
 import { colors, radii } from '@/theme';
 
 export default function Torneos() {
   const router = useRouter();
+  const { firstDownloadPending, dismissFirstDownload } = useSession();
   const torneoId = placeholderTournament.id;
   const next = placeholderMatches[0];
 
@@ -18,6 +20,20 @@ export default function Torneos() {
   return (
     <Screen>
       <Brand />
+
+      {firstDownloadPending ? (
+        <Card style={styles.download}>
+          <AppText variant="section">Descarga el torneo</AppText>
+          <AppText variant="muted">
+            Guarda el calendario y la tabla en tu teléfono para consultarlos sin conexión.
+          </AppText>
+          {/* Placeholder: the real download is issue #12. */}
+          <PrimaryButton label="Descargar (próximamente)" icon="download-outline" disabled onPress={() => {}} />
+          <Pressable accessibilityRole="button" onPress={dismissFirstDownload} style={styles.later}>
+            <AppText variant="label">Más tarde</AppText>
+          </Pressable>
+        </Card>
+      ) : null}
 
       <Pressable accessibilityRole="button" accessibilityLabel={placeholderTournament.name} onPress={openCalendar}>
         <HeroBanner height={190}>
@@ -65,6 +81,8 @@ export default function Torneos() {
 const styles = StyleSheet.create({
   heroTitle: { position: 'absolute', left: 16, bottom: 14, right: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radii.sm },
   heroText: { flex: 1 },
+  download: { gap: 12 },
+  later: { alignItems: 'center', justifyContent: 'center', minHeight: 48 },
   match: { gap: 12 },
   versus: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
   team: { alignItems: 'center', gap: 6 },

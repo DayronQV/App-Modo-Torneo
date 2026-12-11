@@ -3,12 +3,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Card, PrimaryButton, Screen, SectionTitle, TeamBadge } from '@/components';
-import { IS_ORGANIZER_PLACEHOLDER } from '@/config/placeholders';
 import { findMatch, placeholderTournament } from '@/data/placeholder';
+import { useSession } from '@/features/auth';
 import { colors, fonts, fontSizes } from '@/theme';
 
 export default function DetallePartido() {
   const router = useRouter();
+  const { isOrganizer } = useSession();
   const { torneoId, partidoId } = useLocalSearchParams<{ torneoId: string; partidoId: string }>();
   const match = findMatch(partidoId);
 
@@ -50,8 +51,8 @@ export default function DetallePartido() {
         </View>
       </Card>
 
-      {/* Organizer-only control. The real role comes from the session (issue #8). */}
-      {IS_ORGANIZER_PLACEHOLDER ? (
+      {/* Organizer-only control, based on the role the server sent at login. */}
+      {isOrganizer ? (
         <PrimaryButton
           label="Editar marcador"
           icon="create-outline"
