@@ -1,41 +1,22 @@
 import { useState } from 'react';
 
 import { AppText, Card, PrimaryButton } from '@/components';
-import { apiUrl } from '@/config/env';
+import { api, describeApiError } from '@/data/remote';
 
-/** Manual /health check against EXPO_PUBLIC_API_URL (moved from the old App.tsx). */
+/** Manual /health check through the shared API client. */
 export function ConnectionCheck() {
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState('Comprueba la conexión con el servidor.');
 
   async function checkConnection() {
-    if (!apiUrl) {
-      setMessage('Configura EXPO_PUBLIC_API_URL en mobile/.env.');
-      return;
-    }
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
     setChecking(true);
     setMessage('Comprobando conexión…');
-
     try {
-      const response = await fetch(`${apiUrl}/health`, { signal: controller.signal });
-      if (!response.ok) {
-        setMessage('La API respondió, pero el servicio no está disponible.');
-        return;
-      }
-
-      const result = await response.json();
-      setMessage(
-        result?.status === 'ok'
-          ? 'La API y PostgreSQL están disponibles.'
-          : 'La API devolvió una respuesta inesperada.',
-      );
-    } catch {
-      setMessage('No se pudo comprobar el servicio. Revisa la conexión e inténtalo de nuevo.');
+      await api.health();
+      setMessage('La API y PostgreSQL están disponibles.');
+    } catch (error) {
+      setMessage(describeApiError(error));
     } finally {
-      clearTimeout(timeout);
       setChecking(false);
     }
   }
