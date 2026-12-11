@@ -74,6 +74,31 @@ En una base desechable, `alembic downgrade base` permite verificar la reversión
 
 ## Cómo avanzar en equipo
 
+### Autenticación del backend
+
+El backend expone `POST /api/v1/auth/login`, `GET /api/v1/auth/session` y `DELETE /api/v1/auth/session` según el [contrato OpenAPI](docs/api/openapi.yaml). Las contraseñas se guardan con Argon2id y los tokens opacos se guardan como hashes SHA-256. Las sesiones duran siete días y la validación devuelve un plazo offline de hasta 48 horas, limitado por el vencimiento online.
+
+Después de migrar la base, puedes crear una cuenta local con una contraseña introducida de forma interactiva:
+
+```powershell
+docker compose exec api python -m app.create_user --correo organizador@example.com --nombre Organizador --rol organizador
+```
+
+Las credenciales de PostgreSQL se configuran mediante las variables de `.env.example`. Los tokens se generan aleatoriamente y este mecanismo funciona sin clave JWT. El usuario debe pertenecer al torneo mediante `torneo_miembros` para consultar sus datos. La carga del torneo y sus miembros corresponde a la issue #15.
+
+Los endpoints de torneos de las issues #4 y #5 deben usar `require_tournament_member` y `require_tournament_organizer` desde `app.auth`. Devuelven 404 para un torneo ajeno y 403 si un participante intenta escribir. La validación de sesión diferencia token inválido o revocado de sesión expirada.
+
+Para ejecutar las pruebas HTTP junto a las pruebas del esquema:
+
+```powershell
+docker compose exec api python -m pip install -r requirements-test.txt
+docker compose exec api python -m unittest discover -s tests -v
+```
+
+Las pruebas crean cuentas y torneos temporales en PostgreSQL y los eliminan al terminar. El cierre offline en el teléfono se integra en la issue #10.
+
+Las fechas de sesión se devuelven en UTC incluso si PostgreSQL utiliza otra zona horaria. La creación local valida el formato del correo antes de solicitar la contraseña.
+
 El primer acuerdo entre los tres es el contrato de la API para usuarios, equipos, partidos y resultados. Con esos campos y respuestas definidos, el trabajo puede avanzar en tres frentes:
 
 1. **Backend.** Autenticación, roles, migraciones y registro de marcadores.
@@ -84,4 +109,4 @@ Trabajen en ramas por tarea y revisen en equipo los cambios al contrato antes de
 
 ## Trabajo pendiente
 
-Quedan por implementar la navegación del torneo, la autenticación, la persistencia offline y el registro de resultados. La elección del alojamiento, la APK de entrega y las evidencias P01 a P10 se completarán después de implementar esos flujos. Consulta el [enunciado completo](docs/ACTIVIDAD_BEYOND_THE_BROWSER.md).
+Quedan por integrar la autenticación en el móvil, la persistencia offline, las consultas del torneo y el registro de resultados. La elección del alojamiento, la APK de entrega y las evidencias P01 a P10 se completarán después de implementar esos flujos. Consulta el [enunciado completo](docs/ACTIVIDAD_BEYOND_THE_BROWSER.md).
