@@ -92,7 +92,25 @@ La clasificación cuenta solo partidos finalizados. Suma 3 puntos por victoria, 
 
 La descarga usa una transacción de solo lectura con aislamiento `REPEATABLE READ`. Los datos de una respuesta pertenecen a la misma vista de PostgreSQL, incluso si otro cliente cambia un resultado durante la descarga. Todos los instantes se serializan en UTC. Las consultas privadas utilizan `Cache-Control: no-store`.
 
-Las pruebas de `backend/tests/test_tournaments.py` comprueban permisos y su retirada, respuestas vacías, orden de catálogo y calendario, acumulación de resultados, puntuación y desempates, fechas UTC y concurrencia de la descarga. También verifican que los fallos de PostgreSQL devuelvan errores sin datos internos y que las consultas se recuperen al restablecer la comunicación. El registro de marcadores corresponde a la issue #5 y la carga de datos de demostración a la #15.
+Las pruebas de `backend/tests/test_tournaments.py` comprueban permisos y su retirada, respuestas vacías, orden de catálogo y calendario, acumulación de resultados, puntuación y desempates, fechas UTC y concurrencia de la descarga. También verifican que los fallos de PostgreSQL devuelvan errores sin datos internos y que las consultas se recuperen al restablecer la comunicación. La carga de datos de demostración corresponde a la issue #15.
+
+### Registro y corrección de marcadores
+
+Un organizador que pertenece al torneo puede enviar `PUT /api/v1/torneos/{torneo_id}/partidos/{partido_id}/resultado` con su token Bearer y este cuerpo:
+
+```json
+{"goles_local": 3, "goles_visitante": 1, "version_esperada": 1}
+```
+
+Los goles deben ser enteros entre 0 y 99 y la versión esperada un entero positivo tomado del detalle del partido. Se rechazan booleanos, cadenas, valores nulos y fracciones. Un participante recibe `403 PERMISO_DENEGADO`; un torneo ajeno o un partido de otro torneo reciben el `404` correspondiente.
+
+El backend bloquea primero el torneo, comprueba y mantiene bloqueados el rol y la pertenencia del organizador, y después bloquea el partido para guardar el resultado dentro de una sola transacción. Si se retiró el permiso mientras la petición esperaba, rechaza la escritura. Confirma el estado `finalizado`, ambos goles, la fecha UTC de modificación, el incremento de versión del partido y el de revisión del torneo. Responde `200` con `partido` y `revision_torneo` únicamente después de confirmar la transacción. No requiere una migración adicional.
+
+Un reintento con el mismo marcador finalizado devuelve el estado confirmado sin alterar la fecha ni incrementar versiones, aunque conserve la versión anterior al primer envío. Si los goles son distintos y la versión esperada ya no coincide, devuelve `409 CONFLICTO_VERSION` sin modificar datos. Para corregir el marcador, consulta de nuevo el detalle y envía su versión vigente. La clasificación se calcula desde el resultado actual de cada partido, por lo que una corrección no duplica puntos ni partidos jugados.
+
+Las pruebas de `backend/tests/test_results.py` comprueban registro, corrección, reintentos, validación, retirada de permisos entre la autorización inicial y la escritura, envíos concurrentes, rollback y visibilidad desde otra cuenta. Verifican que rol y pertenencia se mantengan bloqueados hasta la confirmación y simulan un fallo en la llamada a `commit` para comprobar que no se comunica un éxito sin confirmar. La escritura garantiza el cierre de la conexión incluso si falla la confirmación, para liberar sus bloqueos y recursos.
+
+La pantalla móvil se integra en la issue #14: después de un `200` válido debe descargar un snapshot para actualizar SQLite. Si falla esa descarga, debe informar que el marcador se guardó y que la copia local sigue pendiente. Si no recibe confirmación del envío, debe conservar los datos locales y comunicar que el resultado no se confirmó.
 
 ### Repositorio local de torneos
 
@@ -146,7 +164,7 @@ docker compose exec api python -m app.create_user --correo organizador@example.c
 
 Las credenciales de PostgreSQL se configuran mediante las variables de `.env.example`. Los tokens se generan aleatoriamente y este mecanismo funciona sin clave JWT. El usuario debe pertenecer al torneo mediante `torneo_miembros` para consultar sus datos. La carga del torneo y sus miembros corresponde a la issue #15.
 
-Las consultas comprueban la pertenencia mediante `ensure_tournament_member` desde `app.auth`, dentro de la misma transacción que lee los datos. La issue #5 debe utilizar `require_tournament_organizer` para escribir. Ambos controles comparten la comprobación de pertenencia y devuelven 404 para un torneo ajeno; un participante que intenta escribir recibe 403. La validación de sesión diferencia token inválido o revocado de sesión expirada.
+Las consultas comprueban la pertenencia mediante `ensure_tournament_member` desde `app.auth`, dentro de la misma transacción que lee los datos. El registro de marcadores utiliza `require_tournament_organizer` y vuelve a comprobar y bloquear rol y pertenencia con `ensure_tournament_organizer` dentro de la transacción de escritura. Los controles devuelven 404 para un torneo ajeno y 403 para un participante que intenta escribir. La validación de sesión diferencia token inválido o revocado de sesión expirada.
 
 Para ejecutar las pruebas HTTP junto a las pruebas del esquema:
 

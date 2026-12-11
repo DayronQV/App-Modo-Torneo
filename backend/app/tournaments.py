@@ -4,12 +4,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
-from .auth import AuthenticatedSession, require_session
+from .auth import AuthenticatedSession, require_session, require_tournament_organizer
 from .errors import ErrorResponse
+from .results import save_result
 from . import tournament_data as data
 from .tournament_models import (
     CalendarResponse, Match, MatchResponse, Standing, StandingsResponse,
-    Team, TournamentResponse, TournamentSnapshot,
+    ResultRequest, ResultResponse, Team, TournamentResponse, TournamentSnapshot,
 )
 
 router = APIRouter(prefix="/api/v1/torneos", tags=["Torneos"], responses={
@@ -91,3 +92,13 @@ def snapshot(torneo_id: UUID, session: Session) -> TournamentSnapshot:
             tabla=calculate_standings(teams, matches),
             generado_en=datetime.now(timezone.utc),
         )
+
+
+@router.put("/{torneo_id}/partidos/{partido_id}/resultado", response_model=ResultResponse,
+            responses={403: {"model": ErrorResponse}, 404: {"model": ErrorResponse},
+                       409: {"model": ErrorResponse}})
+def register_result(
+    torneo_id: UUID, partido_id: UUID, body: ResultRequest,
+    session: Annotated[AuthenticatedSession, Depends(require_tournament_organizer)],
+) -> ResultResponse:
+    return save_result(session.usuario.id, torneo_id, partido_id, body)
