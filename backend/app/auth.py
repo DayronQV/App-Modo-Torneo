@@ -116,6 +116,20 @@ def ensure_tournament_member(db: Connection, tournament_id: UUID, user_id: UUID)
         raise ApiError(404, "TORNEO_NO_ENCONTRADO", "El torneo no está disponible.")
 
 
+def ensure_tournament_organizer(db: Connection, tournament_id: UUID, user_id: UUID) -> None:
+    with db.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(
+            """SELECT u.rol FROM torneo_miembros m JOIN usuarios u ON u.id = m.usuario_id
+               WHERE m.torneo_id = %s AND m.usuario_id = %s FOR SHARE OF m, u""",
+            (tournament_id, user_id),
+        )
+        member = cursor.fetchone()
+    if member is None:
+        raise ApiError(404, "TORNEO_NO_ENCONTRADO", "El torneo no está disponible.")
+    if member["rol"] != "organizador":
+        raise ApiError(403, "PERMISO_DENEGADO", "Solo el organizador puede registrar marcadores.")
+
+
 def require_tournament_organizer(
     session: Annotated[AuthenticatedSession, Depends(require_tournament_member)],
 ) -> AuthenticatedSession:

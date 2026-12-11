@@ -88,3 +88,14 @@ class TournamentSnapshot(BaseModel):
     jornadas: list[Round]
     tabla: list[Standing]
     generado_en: UtcDateTime
+
+
+class ResultRequest(BaseModel):
+    goles_local: Annotated[int, Field(strict=True, ge=0, le=99)]
+    goles_visitante: Annotated[int, Field(strict=True, ge=0, le=99)]
+    version_esperada: Annotated[int, Field(strict=True, ge=1)]
+
+
+class ResultResponse(BaseModel):
+    partido: Match
+    revision_torneo: Positive
