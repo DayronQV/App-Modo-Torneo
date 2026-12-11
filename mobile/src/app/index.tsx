@@ -1,6 +1,9 @@
 import { Redirect } from 'expo-router';
 
-// The session guard (issue #8) will decide between login and tournaments.
+import { useSession } from '@/features/auth';
+
+// Entry point: Torneos with a session, login otherwise.
 export default function Index() {
-  return <Redirect href="/iniciar-sesion" />;
+  const { session } = useSession();
+  return <Redirect href={session ? '/torneos' : '/iniciar-sesion'} />;
 }
