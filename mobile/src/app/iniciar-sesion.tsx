@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText, Brand, HeroBanner, PrimaryButton, Screen, SectionTitle } from '@/components';
@@ -14,21 +14,25 @@ export default function IniciarSesion() {
   const [contrasena, setContrasena] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Synchronous guard: state updates lag, so a quick double tap could send two requests.
+  const submitting = useRef(false);
   const [errors, setErrors] = useState<LoginFormErrors>({ fields: {} });
 
   // Already signed in: go straight to Torneos (also runs right after a successful login).
   if (session) return <Redirect href="/torneos" />;
 
   async function submit() {
-    if (loading) return;
+    if (submitting.current) return;
     const local = validateLogin({ correo, contrasena });
     setErrors(local);
     if (hasErrors(local)) return;
+    submitting.current = true;
     setLoading(true);
     try {
       await signIn({ correo, contrasena });
     } catch (error) {
       setErrors(loginErrorToForm(error));
+      submitting.current = false;
       setLoading(false);
     }
   }

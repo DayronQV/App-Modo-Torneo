@@ -71,17 +71,17 @@ export function SessionProvider({ children, storage }: { children: ReactNode; st
     }
   }, [apply, store]);
 
-  const value = useMemo<SessionContextValue>(
-    () => ({
-      session: isSessionActive(session) ? session : null,
-      isOrganizer: isOrganizer(session),
+  const value = useMemo<SessionContextValue>(() => {
+    const active = isSessionActive(session) ? session : null;
+    return {
+      session: active,
+      isOrganizer: isOrganizer(active),
       firstDownloadPending,
       dismissFirstDownload: () => setFirstDownloadPending(false),
       signIn,
       signOut,
-    }),
-    [session, firstDownloadPending, signIn, signOut],
-  );
+    };
+  }, [session, firstDownloadPending, signIn, signOut]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
