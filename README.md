@@ -60,7 +60,7 @@ docker compose exec api python -m unittest discover -s tests -v
 
 La revisión inicial es `0001`. Repetir `upgrade head` conserva los datos y omite las revisiones aplicadas. Al incorporar migraciones desde Git, reconstruye la imagen con `docker compose up --build -d` antes de aplicarlas. Las pruebas revierten sus inserciones.
 
-El esquema contiene usuarios y roles, sesiones con hashes de token, torneos, miembros, equipos inscritos, jornadas y partidos. Las claves foráneas compuestas garantizan que los equipos de un partido y su jornada pertenezcan al mismo torneo. El resultado queda en el partido, con ambos goles nulos mientras está programado y dos valores entre 0 y 99 cuando finaliza. La clasificación se calculará desde esos resultados en la issue #4.
+El esquema contiene usuarios y roles, sesiones con hashes de token, torneos, miembros, equipos inscritos, jornadas y partidos. Las claves foráneas compuestas garantizan que los equipos de un partido y su jornada pertenezcan al mismo torneo. El resultado queda en el partido, con ambos goles nulos mientras está programado y dos valores entre 0 y 99 cuando finaliza. La clasificación se calcula desde esos resultados en las consultas del torneo.
 
 Las fechas se almacenan con `timestamptz` y la API las serializará en UTC conforme al [contrato](docs/api/openapi.yaml). Versiones y revisiones empiezan en 1. La issue #5 deberá incrementarlas dentro de la transacción que confirme un marcador.
 
@@ -73,6 +73,26 @@ En una base desechable, `alembic downgrade base` permite verificar la reversión
 - **Tipos de TypeScript.** Desde `mobile/`, ejecuta `npm run typecheck`.
 
 ## Cómo avanzar en equipo
+
+### Consultas del torneo
+
+Con un token Bearer vigente, el backend expone cinco consultas bajo `/api/v1`:
+
+| Ruta GET | Respuesta |
+| --- | --- |
+| `/torneos` | Torneos a los que pertenece la cuenta, ordenados por nombre e ID. |
+| `/torneos/{torneo_id}/calendario` | Jornadas por número y partidos por fecha e ID. Incluye jornadas vacías. |
+| `/torneos/{torneo_id}/partidos/{partido_id}` | Detalle de un partido del torneo, con su versión y marcador. |
+| `/torneos/{torneo_id}/tabla` | Clasificación de todos los equipos, incluidos los que todavía tienen cero partidos. |
+| `/torneos/{torneo_id}/snapshot` | Torneo, equipos, jornadas, clasificación y fecha UTC para persistir en SQLite. |
+
+Las consultas leen PostgreSQL y exigen pertenencia al torneo. Un torneo ajeno devuelve `404 TORNEO_NO_ENCONTRADO` y un partido ajeno al torneo indicado devuelve `404 PARTIDO_NO_ENCONTRADO`. Un catálogo sin torneos devuelve un arreglo vacío.
+
+La clasificación cuenta solo partidos finalizados. Suma 3 puntos por victoria, 1 por empate y 0 por derrota. Ordena por puntos, diferencia de goles y goles a favor de mayor a menor, y después por código ascendente.
+
+La descarga usa una transacción de solo lectura con aislamiento `REPEATABLE READ`. Los datos de una respuesta pertenecen a la misma vista de PostgreSQL, incluso si otro cliente cambia un resultado durante la descarga. Todos los instantes se serializan en UTC. Las consultas privadas utilizan `Cache-Control: no-store`.
+
+Las pruebas de `backend/tests/test_tournaments.py` comprueban permisos y su retirada, respuestas vacías, orden de catálogo y calendario, acumulación de resultados, puntuación y desempates, fechas UTC y concurrencia de la descarga. También verifican que los fallos de PostgreSQL devuelvan errores sin datos internos y que las consultas se recuperen al restablecer la comunicación. El registro de marcadores corresponde a la issue #5 y la carga de datos de demostración a la #15.
 
 ### Repositorio local de torneos
 
@@ -126,7 +146,7 @@ docker compose exec api python -m app.create_user --correo organizador@example.c
 
 Las credenciales de PostgreSQL se configuran mediante las variables de `.env.example`. Los tokens se generan aleatoriamente y este mecanismo funciona sin clave JWT. El usuario debe pertenecer al torneo mediante `torneo_miembros` para consultar sus datos. La carga del torneo y sus miembros corresponde a la issue #15.
 
-Los endpoints de torneos de las issues #4 y #5 deben usar `require_tournament_member` y `require_tournament_organizer` desde `app.auth`. Devuelven 404 para un torneo ajeno y 403 si un participante intenta escribir. La validación de sesión diferencia token inválido o revocado de sesión expirada.
+Las consultas comprueban la pertenencia mediante `ensure_tournament_member` desde `app.auth`, dentro de la misma transacción que lee los datos. La issue #5 debe utilizar `require_tournament_organizer` para escribir. Ambos controles comparten la comprobación de pertenencia y devuelven 404 para un torneo ajeno; un participante que intenta escribir recibe 403. La validación de sesión diferencia token inválido o revocado de sesión expirada.
 
 Para ejecutar las pruebas HTTP junto a las pruebas del esquema:
 

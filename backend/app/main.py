@@ -6,6 +6,7 @@ from fastapi.exceptions import RequestValidationError
 
 from .database import connect
 from .auth import router as auth_router
+from .tournaments import router as tournament_router
 from .errors import (
     ApiError, api_error_handler, database_error_handler,
     unexpected_error_handler, validation_error_handler,
@@ -18,6 +19,7 @@ app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.add_exception_handler(psycopg.Error, database_error_handler)
 app.add_exception_handler(Exception, unexpected_error_handler)
 app.include_router(auth_router)
+app.include_router(tournament_router)
 
 
 @app.middleware("http")
@@ -27,7 +29,7 @@ async def handle_errors_and_session_cache(request: Request, call_next):
     except Exception as error:
         # Responder antes de que el servidor registre una excepción con datos internos.
         response = await unexpected_error_handler(request, error)
-    if request.url.path.startswith("/api/v1/auth/"):
+    if request.url.path.startswith("/api/v1/"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
