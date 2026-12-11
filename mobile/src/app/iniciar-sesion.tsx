@@ -4,12 +4,12 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText, Brand, HeroBanner, PrimaryButton, Screen, SectionTitle } from '@/components';
-import { useSession } from '@/features/auth';
+import { SessionLoading, useSession } from '@/features/auth';
 import { hasErrors, loginErrorToForm, validateLogin, type LoginFormErrors } from '@/features/auth/loginForm';
 import { colors, minTouchSize, radii, spacing } from '@/theme';
 
 export default function IniciarSesion() {
-  const { session, signIn } = useSession();
+  const { session, loading: restoring, signIn } = useSession();
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -17,6 +17,8 @@ export default function IniciarSesion() {
   // Synchronous guard: state updates lag, so a quick double tap could send two requests.
   const submitting = useRef(false);
   const [errors, setErrors] = useState<LoginFormErrors>({ fields: {} });
+
+  if (restoring) return <SessionLoading />;
 
   // Already signed in: go straight to Torneos (also runs right after a successful login).
   if (session) return <Redirect href="/torneos" />;

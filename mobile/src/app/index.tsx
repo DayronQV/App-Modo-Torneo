@@ -1,9 +1,10 @@
 import { Redirect } from 'expo-router';
 
-import { useSession } from '@/features/auth';
+import { SessionLoading, useSession } from '@/features/auth';
 
 // Entry point: Torneos with a session, login otherwise.
 export default function Index() {
-  const { session } = useSession();
+  const { session, loading } = useSession();
+  if (loading) return <SessionLoading />;
   return <Redirect href={session ? '/torneos' : '/iniciar-sesion'} />;
 }
