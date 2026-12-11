@@ -10,4 +10,6 @@ export const colors = {
   warningBackground: '#4A3811',
   warningBorder: '#B8860B',
   warningText: '#FDE9B0',
+  errorText: '#FCA5A5',
+  errorBorder: '#EF4444',
 } as const;
