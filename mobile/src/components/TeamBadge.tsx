@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
 
-import type { Team } from '@/data/placeholder';
 import { AppText } from './AppText';
 
-type Props = { team: Team; size?: number };
+type Props = { team: { name: string; color: string }; size?: number };
 
 /** Placeholder crest: a shield tinted with the team color. */
 export function TeamBadge({ team, size = 40 }: Props) {

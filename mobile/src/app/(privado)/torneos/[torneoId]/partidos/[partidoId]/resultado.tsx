@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, PrimaryButton, Screen, TeamBadge } from '@/components';
-import { findMatch, placeholderTournament } from '@/data/placeholder';
 import { useSession } from '@/features/auth';
+import { EmptyState, loadMatchDetail, NotDownloadedState, ReadBoundary, useLocalRead, type MatchView } from '@/features/torneos';
 import { colors, fonts, minTouchSize, radii } from '@/theme';
 
 function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
@@ -32,26 +32,15 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
   );
 }
 
-export default function RegistrarResultado() {
-  const { torneoId, partidoId } = useLocalSearchParams<{ torneoId: string; partidoId: string }>();
-  const { isOrganizer } = useSession();
-  const match = findMatch(partidoId);
-  const [home, setHome] = useState(match.score?.[0] ?? 0);
-  const [away, setAway] = useState(match.score?.[1] ?? 0);
-
-  // Only organizers register results; the server enforces it again (issue #14).
-  if (!isOrganizer) {
-    return <Redirect href={{ pathname: '/torneos/[torneoId]/partidos/[partidoId]', params: { torneoId, partidoId } }} />;
-  }
+function ResultForm({ tournamentName, match }: { tournamentName: string; match: MatchView }) {
+  // match.id and match.version are what the server-confirmed registration (issue #14) will send.
+  const [home, setHome] = useState(match.homeGoals ?? 0);
+  const [away, setAway] = useState(match.awayGoals ?? 0);
 
   return (
-    <Screen>
-      <AppHeader
-        showBack
-        backHref={{ pathname: '/torneos/[torneoId]/partidos/[partidoId]', params: { torneoId, partidoId } }}
-      />
+    <>
       <View>
-        <AppText variant="label">{placeholderTournament.name}</AppText>
+        <AppText variant="label">{tournamentName}</AppText>
         <AppText variant="title" accessibilityRole="header">
           Registrar resultado
         </AppText>
@@ -83,6 +72,35 @@ export default function RegistrarResultado() {
       <AppText variant="muted" style={styles.hint}>
         El registro se habilitará al conectar con el servidor.
       </AppText>
+    </>
+  );
+}
+
+export default function RegistrarResultado() {
+  const { torneoId, partidoId } = useLocalSearchParams<{ torneoId: string; partidoId: string }>();
+  const { isOrganizer } = useSession();
+  const read = useLocalRead((repository) => loadMatchDetail(repository, torneoId, partidoId), [torneoId, partidoId]);
+
+  // Only organizers register results; the server enforces it again (issue #14).
+  if (!isOrganizer) {
+    return <Redirect href={{ pathname: '/torneos/[torneoId]/partidos/[partidoId]', params: { torneoId, partidoId } }} />;
+  }
+
+  return (
+    <Screen>
+      <AppHeader
+        showBack
+        backHref={{ pathname: '/torneos/[torneoId]/partidos/[partidoId]', params: { torneoId, partidoId } }}
+      />
+      <ReadBoundary read={read} reload={read.reload}>
+        {(detail) => {
+          if (detail.state === 'not-downloaded') return <NotDownloadedState />;
+          if (detail.state === 'not-found') {
+            return <EmptyState title="Partido no encontrado" detail="Este partido no está en la copia guardada." />;
+          }
+          return <ResultForm tournamentName={detail.tournamentName} match={detail.match} />;
+        }}
+      </ReadBoundary>
     </Screen>
   );
 }

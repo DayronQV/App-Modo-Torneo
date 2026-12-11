@@ -30,6 +30,7 @@
     "typecheck": "tsc --noEmit",
     "test:local": "node --experimental-strip-types --test tests/local-storage.test.mjs",
     "test:remote": "node --experimental-strip-types --test tests/remote-client.test.mjs",
+    "test:torneos": "node --experimental-strip-types --test tests/torneos-views.test.mjs",
     "test:auth": "node --experimental-strip-types --test tests/auth-session.test.mjs tests/session-storage.test.mjs tests/session-manager.test.mjs",
     "android": "expo start --android",
     "ios": "expo start --ios",
