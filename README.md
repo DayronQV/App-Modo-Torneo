@@ -44,6 +44,8 @@ npm start
 - **Emulador Android.** Usa `http://10.0.2.2:8000` como `EXPO_PUBLIC_API_URL` y pulsa `a` en la terminal de Expo.
 - **Teléfono Android.** Conecta el teléfono y la computadora a la misma red Wi-Fi. En `mobile/.env` usa la IP local de la computadora, por ejemplo `http://192.168.1.20:8000`, y abre el QR con Expo Go. Si cambias la URL, reinicia Expo. Si PowerShell bloquea `npm.ps1`, usa `npm.cmd`.
 
+- **Compilación de entrega.** `EXPO_PUBLIC_API_URL` debe ser el origen HTTPS público (por ejemplo `https://api.ejemplo.com`), sin `/api/v1` ni credenciales: la app añade `/api/v1` una vez y rechaza URLs `http` fuera del modo de desarrollo. Cada solicitud tiene un tiempo de espera de 8 segundos.
+
 En la pantalla inicial, pulsa **Comprobar conexión**. Si cambias `API_PORT` en el archivo raíz `.env`, actualiza el puerto en las URLs de prueba.
 
 ## Verificaciones de la base
