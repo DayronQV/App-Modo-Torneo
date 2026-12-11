@@ -9,6 +9,7 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import APIRouter, Depends, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg.rows import dict_row
+from psycopg import Connection
 from pydantic import BaseModel, EmailStr, Field, SecretStr, field_validator
 
 from .database import connect
@@ -102,13 +103,17 @@ def require_tournament_member(
     session: Annotated[AuthenticatedSession, Depends(require_session)],
 ) -> AuthenticatedSession:
     with connect() as db:
-        member = db.execute(
-            "SELECT 1 FROM torneo_miembros WHERE torneo_id = %s AND usuario_id = %s",
-            (torneo_id, session.usuario.id),
-        ).fetchone()
+        ensure_tournament_member(db, torneo_id, session.usuario.id)
+    return session
+
+
+def ensure_tournament_member(db: Connection, tournament_id: UUID, user_id: UUID) -> None:
+    member = db.execute(
+        "SELECT 1 FROM torneo_miembros WHERE torneo_id = %s AND usuario_id = %s",
+        (tournament_id, user_id),
+    ).fetchone()
     if member is None:
         raise ApiError(404, "TORNEO_NO_ENCONTRADO", "El torneo no está disponible.")
-    return session
 
 
 def require_tournament_organizer(
