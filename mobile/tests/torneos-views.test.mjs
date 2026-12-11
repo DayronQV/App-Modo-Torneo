@@ -189,3 +189,12 @@ test('reader serializes overlapping reads', async () => {
   await Promise.all([slow, fast]);
   assert.deepEqual(order, ['a1', 'a2', 'b']);
 });
+
+test('day boundary in Guayaquil sits exactly at 05:00 UTC', () => {
+  assert.equal(formatTimestamp('2026-12-11T04:59:59Z'), '10 dic 2026, 23:59');
+  assert.equal(formatTimestamp('2026-12-11T05:00:00Z'), '11 dic 2026, 00:00');
+  assert.equal(formatKickoff('2026-12-11T05:00:00Z', { weekday: true }), 'Vie 11 dic · 00:00');
+  assert.equal(formatKickoff('2026-12-11T04:59:00Z', { weekday: true }), 'Jue 10 dic · 23:59');
+  // No daylight saving: July uses the same offset as December.
+  assert.equal(formatTimestamp('2026-07-01T12:00:00Z'), '1 jul 2026, 07:00');
+});
