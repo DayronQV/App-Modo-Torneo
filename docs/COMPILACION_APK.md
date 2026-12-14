@@ -6,7 +6,7 @@ Esta guía documenta cómo generar y reproducir la APK autónoma y firmada de **
 
 - **Nombre de la aplicación:** `Modo Torneo`
 - **Paquete Android (`applicationId`):** `ec.edu.upse.modotorneo`
-- **Versión:** `1.0.0` (`versionCode: 1`)
+- **Versión:** `1.0.1` (`versionCode: 2`)
 - **Origen HTTPS de la API (`EXPO_PUBLIC_API_URL`):** `https://3-210-113-156.sslip.io` *(sin `/api/v1`; el cliente HTTP añade `/api/v1` automáticamente y en modo release rechaza URLs `http://`)*
 
 ## Opción 1: Compilación reproducible con GitHub Actions (recomendada)
@@ -18,7 +18,7 @@ Desde GitHub (pestaña **Actions → Compilar APK Android (Modo Torneo) → Run 
 ```powershell
 gh workflow run build-android-apk.yml `
   -f api_url="https://3-210-113-156.sslip.io" `
-  -f release_tag="v1.0.0" `
+  -f release_tag="v1.0.1" `
   -f publish_release=false
 ```
 
@@ -51,7 +51,8 @@ Set-Location android
 
 ## Verificación en un teléfono Android físico
 
-1. Descarga `modo-torneo-v1.0.0.apk` en el dispositivo Android e instálala (permitiendo instalación desde el navegador o gestor de archivos).
-2. Comprueba que la app abre y funciona **sin Expo Go** y con el entorno de desarrollo apagado.
-3. Desde una red externa (por ejemplo datos móviles), inicia sesión con una cuenta de demostración y descarga el snapshot del torneo.
-4. Cierra completamente la app desde aplicaciones recientes, activa el **modo avión** (sin Wi-Fi ni datos móviles), vuelve a abrir **Modo Torneo** y confirma que cargan el calendario, el detalle del partido y la tabla de posiciones desde SQLite junto a su última actualización.
+1. Si tenías una versión anterior instalada con un keystore distinto (por ejemplo `v1.0.0`), desinstálala primero en el teléfono.
+2. Descarga `modo-torneo-v1.0.1.apk` en el dispositivo Android e instálala (permitiendo instalación desde el navegador o gestor de archivos).
+3. Comprueba que la app abre y funciona **sin Expo Go** y con el entorno de desarrollo apagado.
+4. Desde una red externa (por ejemplo datos móviles), inicia sesión con una cuenta de demostración y descarga el snapshot del torneo.
+5. Cierra completamente la app desde aplicaciones recientes, activa el **modo avión** (sin Wi-Fi ni datos móviles), vuelve a abrir **Modo Torneo** y confirma que cargan el calendario, el detalle del partido y la tabla de posiciones desde SQLite junto a su última actualización.
