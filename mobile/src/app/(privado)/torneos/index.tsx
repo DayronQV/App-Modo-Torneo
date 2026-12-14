@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Brand, Card, HeroBanner, PrimaryButton, Screen, SectionTitle, TeamBadge, DataAttribution } from '@/components';
+import { AppText, Brand, Card, HeroPhoto, PrimaryButton, Screen, SectionTitle, TeamBadge, DataAttribution } from '@/components';
 import { useSession } from '@/features/auth';
 import { ConnectivityBanner, useConnectivity } from '@/features/diagnostics';
 import {
@@ -131,7 +131,9 @@ export default function Torneos() {
                     accessibilityRole="button"
                     accessibilityLabel={tournament.name}
                     onPress={() => openCalendar(tournament.id)}>
-                    <HeroBanner height={featured?.tournament.id === tournament.id ? 190 : 120}>
+                    <HeroPhoto
+                      source={require('../../../../assets/torneos-balon.webp')}
+                      height={featured?.tournament.id === tournament.id ? 190 : 120}>
                       <View style={styles.heroTitle}>
                         <Ionicons name="trophy-outline" size={44} color={colors.accent} />
                         <View style={styles.heroText}>
@@ -145,7 +147,7 @@ export default function Torneos() {
                           </AppText>
                         </View>
                       </View>
-                    </HeroBanner>
+                    </HeroPhoto>
                   </Pressable>
                 );
               })}
