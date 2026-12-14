@@ -3,7 +3,7 @@ import { Redirect } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { AppText, Brand, HeroBanner, PrimaryButton, Screen, SectionTitle } from '@/components';
+import { AppText, Brand, HeroPhoto, PrimaryButton, Screen, SectionTitle } from '@/components';
 import { SessionLoading, useSession } from '@/features/auth';
 import { hasErrors, loginErrorToForm, validateLogin, type LoginFormErrors } from '@/features/auth/loginForm';
 import { colors, minTouchSize, radii, spacing } from '@/theme';
@@ -42,7 +42,7 @@ export default function IniciarSesion() {
   return (
     <Screen>
       <Brand />
-      <HeroBanner height={190} />
+      <HeroPhoto source={require('../../assets/login-estadio.webp')} height={190} />
       <SectionTitle>Iniciar sesión</SectionTitle>
 
       {errors.general ? (

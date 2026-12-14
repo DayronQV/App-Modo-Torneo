@@ -4,6 +4,7 @@ export { Brand } from './Brand';
 export { Card } from './Card';
 export { DataAttribution } from './DataAttribution';
 export { HeroBanner } from './HeroBanner';
+export { HeroPhoto } from './HeroPhoto';
 export { OfflineNotice } from './OfflineNotice';
 export { PrimaryButton } from './PrimaryButton';
 export { Screen } from './Screen';
