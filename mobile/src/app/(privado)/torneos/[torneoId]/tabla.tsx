@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppHeader, AppText, Card, Screen, TeamBadge } from '@/components';
+import { AppHeader, AppText, Card, Screen, TeamBadge, DataAttribution } from '@/components';
 import { ConnectivityBanner, useConnectivity } from '@/features/diagnostics';
 import {
   EmptyState,
@@ -120,6 +120,8 @@ export default function Tabla() {
           );
         }}
       </ReadBoundary>
+
+      <DataAttribution />
     </Screen>
   );
 }

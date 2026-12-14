@@ -33,6 +33,7 @@ La web oficial indica 12 competiciones (las de arriba). La respuesta de `/compet
 Resumen de los [términos](https://www.football-data.org/client/register), la [página de precios](https://www.football-data.org/pricing) y las [políticas de la API](https://docs.football-data.org/general/v4/policies.html). No es asesoría legal.
 
 - **Atribución obligatoria.** Hay que mostrar «Football data provided by the Football-Data.org API» en la app o en el sitio (pie de página, «acerca de» u otro lugar visible).
+  La app lo cumple con el componente `DataAttribution` (`mobile/src/components/`), un texto pequeño, sin enlace, al final de la lista de torneos, el calendario, la tabla y el detalle del partido. Se muestra en todos los torneos, porque la app no registra el origen de cada uno, y también en los estados de carga, error y sin conexión.
 - **Una clave por aplicación.** La clave identifica una sola aplicación y debe mantenerse confidencial. No puede guardarse en repositorios de código abierto. Por eso solo vive en `.env` y como variable de entorno.
 - **Tras cancelar la cuenta**, no se permite seguir mostrando los datos obtenidos (calendarios, resultados, tablas).
 - **Escudos y logotipos** son propiedad de sus titulares y requieren su permiso. El importador no los descarga: solo guarda nombre y código del equipo.
@@ -74,6 +75,5 @@ Opciones: `--miembro CORREO` (repetible), `--incluir-demo` (añade `organizador@
 
 ## Pendiente fuera de esta issue
 
-- Mostrar la atribución en la app móvil (cambio en `mobile/`).
 - Comprobar de punta a punta con la app: importar, descargar el torneo y registrar un marcador desde el móvil.
 - Marcadores en vivo, importación periódica y escudos siguen fuera de alcance.

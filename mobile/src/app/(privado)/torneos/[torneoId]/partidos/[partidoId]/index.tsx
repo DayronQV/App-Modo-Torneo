@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppHeader, AppText, Card, PrimaryButton, Screen, SectionTitle, TeamBadge } from '@/components';
+import { AppHeader, AppText, Card, PrimaryButton, Screen, SectionTitle, TeamBadge, DataAttribution } from '@/components';
 import { useSession } from '@/features/auth';
 import { ConnectivityBanner, useConnectivity } from '@/features/diagnostics';
 import {
@@ -125,6 +125,8 @@ export default function DetallePartido() {
           );
         }}
       </ReadBoundary>
+
+      <DataAttribution />
     </Screen>
   );
 }
