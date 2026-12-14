@@ -104,6 +104,7 @@ jobs:
           echo "::add-mask::$STORE_PASS"
           echo "::add-mask::$KEY_PASS"
           {
+            echo ""
             echo "MODO_TORNEO_STORE_FILE=modo-torneo-release.keystore"
             echo "MODO_TORNEO_STORE_PASSWORD=$STORE_PASS"
             echo "MODO_TORNEO_KEY_ALIAS=$KEY_ALIAS"

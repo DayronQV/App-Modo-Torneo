@@ -7,10 +7,10 @@ if (!gradle.includes('MODO_TORNEO_STORE_FILE')) {
   const releaseSigning = [
     '',
     '        release {',
-    '            storeFile file(MODO_TORNEO_STORE_FILE)',
-    '            storePassword MODO_TORNEO_STORE_PASSWORD',
-    '            keyAlias MODO_TORNEO_KEY_ALIAS',
-    '            keyPassword MODO_TORNEO_KEY_PASSWORD',
+    "            storeFile file(project.property('MODO_TORNEO_STORE_FILE'))",
+    "            storePassword project.property('MODO_TORNEO_STORE_PASSWORD')",
+    "            keyAlias project.property('MODO_TORNEO_KEY_ALIAS')",
+    "            keyPassword project.property('MODO_TORNEO_KEY_PASSWORD')",
     '        }',
   ].join('\n');
 
