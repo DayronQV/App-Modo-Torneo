@@ -1,0 +1,192 @@
+name: Compilar APK Android (Modo Torneo)
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Origen HTTPS de la API (sin /api/v1)"
+        required: true
+        default: "https://3-210-113-156.sslip.io"
+      release_tag:
+        description: "Etiqueta de versión para el nombre de la APK (ej. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+      publish_release:
+        description: "Publicar la APK directamente en GitHub Releases"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Validar origen HTTPS de la API
+        shell: bash
+        env:
+          API_URL: ${{ inputs.api_url }}
+        run: |
+          if [[ ! "$API_URL" =~ ^https://[^/]+$ ]]; then
+            echo "Error: api_url debe ser un origen HTTPS sin sufijo ni barra final (ej. https://3-210-113-156.sslip.io)."
+            exit 1
+          fi
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Configurar JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Instalar dependencias y ejecutar verificaciones
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run typecheck
+          npm run test:local
+          npm run test:remote
+          npm run test:auth
+          npm run test:torneos
+          npm run test:sync
+          npm run test:diagnostics
+          npm run test:results
+
+      - name: Generar proyecto nativo Android (Expo Prebuild)
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+          CI: "1"
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Preparar keystore de firma release
+        working-directory: mobile
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="$PWD/android/app/modo-torneo-release.keystore"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+            STORE_PASS="$ANDROID_KEYSTORE_PASSWORD"
+            KEY_ALIAS="${ANDROID_KEY_ALIAS:-modotorneo}"
+            KEY_PASS="${ANDROID_KEY_PASSWORD:-$STORE_PASS}"
+          else
+            STORE_PASS="$(openssl rand -hex 24)"
+            KEY_ALIAS="modotorneo"
+            KEY_PASS="$STORE_PASS"
+            keytool -genkeypair -v \
+              -storetype PKCS12 \
+              -keystore "$KEYSTORE_PATH" \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$STORE_PASS" \
+              -keypass "$KEY_PASS" \
+              -dname "CN=Modo Torneo, OU=Sistemas, O=UPSE, L=La Libertad, S=Santa Elena, C=EC"
+          fi
+          echo "::add-mask::$STORE_PASS"
+          echo "::add-mask::$KEY_PASS"
+          {
+            echo "MODO_TORNEO_STORE_FILE=modo-torneo-release.keystore"
+            echo "MODO_TORNEO_STORE_PASSWORD=$STORE_PASS"
+            echo "MODO_TORNEO_KEY_ALIAS=$KEY_ALIAS"
+            echo "MODO_TORNEO_KEY_PASSWORD=$KEY_PASS"
+          } >> "$PWD/android/gradle.properties"
+
+          node -e '
+            const fs = require("fs");
+            const path = "android/app/build.gradle";
+            let gradle = fs.readFileSync(path, "utf8");
+            const releaseSigning = `
+        release {
+            storeFile file(MODO_TORNEO_STORE_FILE)
+            storePassword MODO_TORNEO_STORE_PASSWORD
+            keyAlias MODO_TORNEO_KEY_ALIAS
+            keyPassword MODO_TORNEO_KEY_PASSWORD
+        }`;
+            if (!gradle.includes("MODO_TORNEO_STORE_FILE")) {
+              gradle = gradle.replace(/signingConfigs\s*\{/, "signingConfigs {" + releaseSigning);
+              gradle = gradle.replace(
+                /(release\s*\{[\s\S]*?)signingConfig\s+signingConfigs\.debug/,
+                "$1signingConfig signingConfigs.release"
+              );
+              fs.writeFileSync(path, gradle);
+            }
+          '
+
+      - name: Compilar APK release firmada
+        working-directory: mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+          NODE_ENV: production
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 --no-daemon
+
+      - name: Verificar firma de la APK y generar SHA-256
+        working-directory: mobile
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK_SRC"
+          OUT_DIR="$RUNNER_TEMP/release-apk"
+          mkdir -p "$OUT_DIR"
+          APK_NAME="modo-torneo-${RELEASE_TAG}.apk"
+          cp "$APK_SRC" "$OUT_DIR/$APK_NAME"
+
+          APKSIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose "$OUT_DIR/$APK_NAME"
+          (cd "$OUT_DIR" && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")
+          ls -lh "$OUT_DIR"
+          cat "$OUT_DIR/${APK_NAME}.sha256"
+
+      - name: Subir APK como artefacto del workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: modo-torneo-${{ inputs.release_tag }}-apk
+          path: |
+            ${{ runner.temp }}/release-apk/modo-torneo-${{ inputs.release_tag }}.apk
+            ${{ runner.temp }}/release-apk/modo-torneo-${{ inputs.release_tag }}.apk.sha256
+          if-no-files-found: error
+
+      - name: Publicar en GitHub Releases (opcional)
+        if: ${{ inputs.publish_release == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          API_URL: ${{ inputs.api_url }}
+        run: |
+          OUT_DIR="$RUNNER_TEMP/release-apk"
+          APK_FILE="$OUT_DIR/modo-torneo-${RELEASE_TAG}.apk"
+          SHA_FILE="$OUT_DIR/modo-torneo-${RELEASE_TAG}.apk.sha256"
+          NOTES="APK autónoma de **Modo Torneo** (${RELEASE_TAG}).
+
+          - Origen HTTPS configurado: ${API_URL}
+          - Paquete Android: \`ec.edu.upse.modotorneo\`
+          - Funciona sin Expo Go ni servidor de desarrollo, con persistencia local en SQLite y SecureStore."
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_FILE" "$SHA_FILE" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$APK_FILE" "$SHA_FILE" \
+              --title "Modo Torneo ${RELEASE_TAG}" \
+              --notes "$NOTES"
+          fi
