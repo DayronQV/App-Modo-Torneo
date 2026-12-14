@@ -21,6 +21,7 @@ class Team(BaseModel):
     id: UUID
     nombre: str
     codigo: Annotated[str, Field(pattern=r"^[A-Z0-9]+$")]
+    escudo_url: str | None = None
 
 
 class Match(BaseModel):

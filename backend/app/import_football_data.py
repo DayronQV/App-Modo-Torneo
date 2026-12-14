@@ -10,6 +10,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
+from urllib.parse import urlsplit
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from .database import connect
@@ -20,6 +21,8 @@ from .seed_demo import _normalize_email
 IMPORT_NAMESPACE = uuid5(NAMESPACE_URL, "https://github.com/DayronQV/App-Modo-Torneo/football-data")
 DEMO_ORGANIZER_EMAIL = "organizador@modotorneo.ec"
 DEMO_PARTICIPANT_EMAIL = "participante@modotorneo.ec"
+# Crests are stored as URLs only and must come from the provider's own CDN over HTTPS.
+CREST_HOST = "crests.football-data.org"
 
 
 def tournament_id(competition: str, season: int) -> UUID:
@@ -39,6 +42,7 @@ class ImportedTeam:
     id: UUID
     name: str
     code: str
+    crest_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,23 @@ class ImportResult:
 
 def _text(value) -> str:
     return value.strip() if isinstance(value, str) else ""
+
+
+def _crest_url(value) -> str | None:
+    """Accept only https URLs on the provider's crest host; anything else is dropped."""
+    raw = _text(value)
+    if not raw or len(raw) > 300 or any(char.isspace() or ord(char) < 32 for char in raw):
+        return None
+    try:
+        parts = urlsplit(raw)
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme != "https" or parts.hostname != CREST_HOST:
+        return None
+    if parts.username or parts.password or port not in (None, 443) or not parts.path.strip("/"):
+        return None
+    return raw
 
 
 def _clean_code(raw: str) -> str:
@@ -180,6 +201,7 @@ def build_plan(payload: dict, competition: str, season: int) -> ImportPlan:
                 id=team_id(competition, season, external_id),
                 name=_text(team.get("shortName")) or _text(team.get("name")),
                 code=codes[external_id],
+                crest_url=_crest_url(team.get("crest")),
             )
         )
     seen: set[UUID] = set()
@@ -245,10 +267,16 @@ def save_plan(plan: ImportPlan, member_emails: list[str]) -> ImportResult:
             )
         for team in plan.teams:
             result.teams_changed += db.execute(
-                """INSERT INTO equipos (id, torneo_id, nombre, codigo) VALUES (%s, %s, %s, %s)
-                   ON CONFLICT (id) DO UPDATE SET nombre = EXCLUDED.nombre
-                   WHERE equipos.nombre IS DISTINCT FROM EXCLUDED.nombre""",
-                (team.id, plan.tournament_id, team.name, team.code),
+                """INSERT INTO equipos (id, torneo_id, nombre, codigo, escudo_url)
+                   VALUES (%s, %s, %s, %s, %s)
+                   ON CONFLICT (id) DO UPDATE
+                   SET nombre = EXCLUDED.nombre,
+                       escudo_url = COALESCE(EXCLUDED.escudo_url, equipos.escudo_url)
+                   WHERE equipos.torneo_id = EXCLUDED.torneo_id
+                     AND (equipos.nombre IS DISTINCT FROM EXCLUDED.nombre
+                          OR (EXCLUDED.escudo_url IS NOT NULL
+                              AND equipos.escudo_url IS DISTINCT FROM EXCLUDED.escudo_url))""",
+                (team.id, plan.tournament_id, team.name, team.code, team.crest_url),
             ).rowcount
         for number in plan.rounds:
             db.execute(
@@ -303,6 +331,8 @@ def import_competition(
 
 def _print_plan(plan: ImportPlan) -> None:
     print(f"Torneo: {plan.tournament_name} ({plan.tournament_id})")
+    with_crest = sum(1 for team in plan.teams if team.crest_url)
+    print(f"Escudos válidos: {with_crest} de {len(plan.teams)}")
     print(f"Equipos: {len(plan.teams)} · Jornadas: {len(plan.rounds)} · Partidos: {len(plan.matches)}")
     for reason, count in sorted(plan.skipped.items()):
         print(f"Omitidos ({reason}): {count}")
@@ -351,7 +381,7 @@ def main() -> None:
 
     print(
         f"Importación lista: {result.matches_added} partidos nuevos, "
-        f"{result.matches_rescheduled} con horario actualizado, revisión {result.revision}."
+        f"{result.matches_rescheduled} con horario actualizado, {result.teams_changed} equipos nuevos o actualizados, revisión {result.revision}."
     )
     if not emails:
         print("Ninguna cuenta es miembro del torneo: usa --miembro o --incluir-demo para verlo en la app.")

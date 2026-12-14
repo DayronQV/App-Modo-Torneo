@@ -47,7 +47,7 @@ def get_tournament(db: Connection, tournament_id: UUID) -> Tournament:
 
 def get_teams(db: Connection, tournament_id: UUID) -> list[Team]:
     rows = db.execute(
-        'SELECT id, nombre, codigo FROM equipos WHERE torneo_id = %s ORDER BY codigo COLLATE "C"',
+        'SELECT id, nombre, codigo, escudo_url FROM equipos WHERE torneo_id = %s ORDER BY codigo COLLATE "C"',
         (tournament_id,),
     ).fetchall()
     return [Team.model_validate(row) for row in rows]
