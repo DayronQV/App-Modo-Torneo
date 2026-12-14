@@ -18,7 +18,7 @@ Modo Torneo es una app Android que permite consultar el calendario, el detalle d
 ## 2. Diagrama de la arquitectura
 
 ```mermaid
-flowchart TB
+flowchart LR
     subgraph Movil["Dispositivo Android"]
         direction TB
         UI["Presentación<br/>pantallas, componentes y navegación<br/>mobile/src/app, mobile/src/components"]
