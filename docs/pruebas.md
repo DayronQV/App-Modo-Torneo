@@ -14,7 +14,7 @@ Este documento registra la ejecución funcional de las pruebas de supervivencia 
 | **Backend público HTTPS** | `https://3-210-113-156.sslip.io` (EC2 + Docker Compose + Caddy HTTPS + PostgreSQL privado) |
 | **Torneo verificado** | `Copa Universitaria UPSE 2026` (`10000000-0000-4000-8000-000000000001`) y catálogo con `Premier League 2026/2027`, `Primera Division 2026/2027` y `UEFA Champions League 2026/2027` |
 | **Partido contrastado en detalle** | Jornada 3 · `Industrial Atlético vs Sistemas FC` (`10000000-0000-4000-8000-000000000205`, Sáb 19 dic · 15:00, estado `Programado`) |
-| **Fecha de ejecución (P01–P05 y RF12)** | 14 de diciembre de 2026 |
+| **Fecha de ejecución (P01–P10, RF12 y 409)** | 14 de diciembre de 2026 |
 
 ---
 
@@ -31,7 +31,8 @@ Este documento registra la ejecución funcional de las pruebas de supervivencia 
 | **P06** | Intento de registro de marcador sin red sin comunicar éxito y preservando datos locales | Aprobado | [`p06-marcador-no-confirmado-offline.jpg`](evidencias/p06-marcador-no-confirmado-offline.jpg), [`p06-detalle-conservado-sin-cambios.jpg`](evidencias/p06-detalle-conservado-sin-cambios.jpg) |
 | **409 (extra)** | Intento de registro con versión antigua tras edición concurrente (`409 CONFLICTO_VERSION`) | Aprobado | [`p06-409-enviando-version-antigua.jpg`](evidencias/p06-409-enviando-version-antigua.jpg), [`p06-409-conflicto-version.jpg`](evidencias/p06-409-conflicto-version.jpg) |
 | **P07–P08** | Recuperación de red, actualización manual y reflejo de marcador modificado desde otra sesión | Aprobado | [`p08-detalle-actualizado-1-3.jpg`](evidencias/p08-detalle-actualizado-1-3.jpg), [`p07-p08-tabla-actualizada-servidor.jpg`](evidencias/p07-p08-tabla-actualizada-servidor.jpg) |
-| **P09–P10** | Caída del backend con Internet activo y recuperación sin reinstalar | Pendiente (Issue #19) | Pendiente de detener/reiniciar `api` en EC2 |
+| **P09** | Caída del backend (`api` detenido en EC2) con Internet activo en el dispositivo | Aprobado | [`p09-backend-caido-calendario.jpg`](evidencias/p09-backend-caido-calendario.jpg), [`p09-backend-caido-diagnostico.jpg`](evidencias/p09-backend-caido-diagnostico.jpg) |
+| **P10** | Restablecimiento del backend y recuperación de sincronización sin reinstalar la app | Aprobado | [`p10-recuperacion-diagnostico.jpg`](evidencias/p10-recuperacion-diagnostico.jpg), [`p10-recuperacion-calendario.jpg`](evidencias/p10-recuperacion-calendario.jpg) |
 
 ---
 
@@ -169,7 +170,7 @@ Este documento registra la ejecución funcional de las pruebas de supervivencia 
 - **Resultado real:**
   - En **Detalle del partido** se reflejó `Industrial Atlético 1 – 3 Sistemas FC (Finalizado)` con `Última actualización: 14 dic 2026, 13:20`.
   - En **Tabla de posiciones** apareció la confirmación **Datos actualizados desde el servidor.** (`Última actualización: 14 dic 2026, 13:20`) con la clasificación actualizada: `SIS` 9 pts (3 PJ, 3 PG, 8 GF, 2 GC, DG +6), `IND` 2 pts (3 PJ, 0 PG, 2 PE, 1 PP, 4 GF, 6 GC, DG -2), `TEL` 1 pt y `ELE` 1 pt.
-- **Estado:** Aprobado *(verificación rápida de persistencia en modo avión de `1 – 3` se anexará junto a P09–P10)*.
+- **Estado:** Aprobado *(el marcador `1 – 3` también permaneció visible desde SQLite ante la caída del servidor en P09)*.
 - **Evidencias:**
 
 ![P08 — Detalle actualizado a 1 – 3 tras cambio desde otra sesión](evidencias/p08-detalle-actualizado-1-3.jpg)
@@ -187,6 +188,36 @@ Además de las pruebas en el teléfono físico, las suites automatizadas de `mob
 
 ---
 
-### P09 y P10 — Caída del backend con Internet activo y recuperación sin reinstalar
+### P09 — Indisponibilidad del backend con Internet activo
 
-*Pendiente de capturar deteniendo y reiniciando el contenedor `api` en EC2 (`compose.prod.yaml`) manteniendo Wi-Fi/datos activos en el Tecno Spark 40 Plus.*
+- **Procedimiento:**
+  1. Manteniendo **Wi-Fi activo** en el Tecno Spark 40 Plus (sin modo avión, conectividad a Internet operativa), detener únicamente el contenedor `api` en el servidor EC2 (`docker compose -f compose.prod.yaml stop api`, mientras Caddy continúa respondiendo `502`).
+  2. Desde **Calendario**, pulsar **Actualizar** y comprobar la respuesta de la interfaz y la conservación de los datos locales.
+  3. Abrir **Cuenta → Diagnóstico**, pulsar **Comprobar conexión** y revisar los eventos registrados.
+- **Resultado esperado:** La app diferencia este escenario de la falta de red: informa **Servidor no disponible** indicando que hay Internet pero la API no responde, conserva visibles los partidos guardados (`1 – 3`) y su fecha (`14 dic 2026, 13:20`), mantiene activa la sesión local sin invalidarla, ofrece **Reintentar** y registra los códigos HTTP/error sin exponer datos sensibles.
+- **Resultado real:**
+  - En **Calendario** apareció el banner **Servidor no disponible — Hay conexión a Internet, pero la API no responde. Consultando datos guardados. Última actualización: 14 dic 2026, 13:20** con botón **Reintentar**, y la confirmación *"Se conserva la última copia guardada."* Los partidos (`Industrial Atlético 1 – 3 Sistemas FC`, `Telecom United vs Electrónica SC`) siguieron visibles y navegables desde SQLite.
+  - En **Cuenta → Diagnóstico** la sesión de `Organizador Demo` permaneció activa, mostrando `Red del dispositivo: Con Internet`, `Estado de la API: Servidor no disponible`, y los registros `[http] health-check · error · HTTP 502 · SERVICIO_NO_DISPONIBLE · 553ms`, `[local-read] sqlite-query · ok · 9ms`, `[sync] sync-tournament · error · 4307ms` y `[http] GET /auth/session · error · HTTP 502 · SERVICIO_NO_DISPONIBLE · 4244ms`.
+- **Estado:** Aprobado.
+- **Evidencias:**
+
+![P09 — Backend detenido con Internet activo mostrando Servidor no disponible y datos guardados](evidencias/p09-backend-caido-calendario.jpg)
+![P09 — Diagnóstico diferenciando Con Internet de Servidor no disponible (HTTP 502)](evidencias/p09-backend-caido-diagnostico.jpg)
+
+---
+
+### P10 — Recuperación del backend sin reinstalar la aplicación
+
+- **Procedimiento:**
+  1. Volver a iniciar el contenedor `api` en el servidor EC2 (`docker compose -f compose.prod.yaml start api`).
+  2. Sin reinstalar ni cerrar sesión en la app, pulsar **Comprobar conexión** en **Cuenta → Diagnóstico**.
+  3. Regresar a **Calendario** y pulsar **Actualizar** para verificar la recuperación de la descarga y la actualización de la fecha visible.
+- **Resultado esperado:** La aplicación recupera la comunicación con FastAPI y PostgreSQL sin reinstalarse ni volver a iniciar sesión, cambia el estado a **Disponible**, registra el evento exitoso en Diagnóstico y vuelve a descargar el snapshot actualizando la fecha de última actualización.
+- **Resultado real:**
+  - En **Cuenta → Diagnóstico** se mostró `Red del dispositivo: Con Internet`, `Estado de la API: Disponible`, el mensaje *"La API y PostgreSQL están disponibles."* y el registro `[http] health-check · 14 dic 2026, 13:32 · ok` posterior a los registros `HTTP 502` de las `13:30`.
+  - En **Calendario**, tras pulsar **Actualizar**, desapareció el banner de fallo, apareció **Datos actualizados desde el servidor.** y la fecha avanzó de `14 dic 2026, 13:20` a **`14 dic 2026, 13:32`**.
+- **Estado:** Aprobado.
+- **Evidencias:**
+
+![P10 — Recuperación verificada en Diagnóstico tras restablecer FastAPI](evidencias/p10-recuperacion-diagnostico.jpg)
+![P10 — Calendario sincronizado nuevamente tras recuperar el servidor](evidencias/p10-recuperacion-calendario.jpg)
