@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -11,8 +10,8 @@ import {
   loadCalendar,
   NotDownloadedState,
   ReadBoundary,
-  RefreshButton,
   SyncFeedbackBanner,
+  TournamentHeader,
   useLocalRead,
   useTournamentSync,
   type SyncFeedback,
@@ -60,14 +59,12 @@ export default function Calendario() {
           }
           return (
             <>
-              <Card style={styles.banner}>
-                <Ionicons name="trophy-outline" size={36} color={colors.accent} />
-                <View style={styles.bannerText}>
-                  <AppText variant="section">{calendar.tournamentName}</AppText>
-                  <AppText variant="muted">Última actualización: {calendar.lastUpdate}</AppText>
-                </View>
-                <RefreshButton loading={syncing} onPress={() => void handleSync(true)} />
-              </Card>
+              <TournamentHeader
+                name={calendar.tournamentName}
+                lastUpdate={calendar.lastUpdate}
+                syncing={syncing}
+                onRefresh={() => void handleSync(true)}
+              />
 
               {calendar.empty ? (
                 <EmptyState title="Sin partidos" detail="Este torneo todavía no tiene partidos en la copia guardada." />
@@ -89,20 +86,35 @@ export default function Calendario() {
                       }>
                       <Card style={styles.match}>
                         <View style={styles.side}>
-                          <TeamBadge team={m.home} />
-                          <AppText variant="section" style={styles.name}>{m.home.name}</AppText>
+                          <TeamBadge team={m.home} size={36} />
+                          <AppText variant="section" numberOfLines={2} style={styles.name}>
+                            {m.home.name}
+                          </AppText>
                         </View>
                         <View style={styles.center}>
                           <View style={styles.pill}>
-                            <AppText style={m.scoreLabel ? styles.score : styles.time}>
+                            <AppText
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.8}
+                              style={m.scoreLabel ? styles.score : styles.time}>
                               {m.scoreLabel ?? m.kickoff}
                             </AppText>
                           </View>
-                          <AppText variant="muted">{m.statusLabel}</AppText>
+                          <AppText
+                            variant="muted"
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.75}
+                            style={styles.status}>
+                            {m.statusLabel}
+                          </AppText>
                         </View>
-                        <View style={[styles.side, styles.sideEnd]}>
-                          <AppText variant="section" style={styles.name}>{m.away.name}</AppText>
-                          <TeamBadge team={m.away} />
+                        <View style={styles.side}>
+                          <TeamBadge team={m.away} size={36} />
+                          <AppText variant="section" numberOfLines={2} style={styles.name}>
+                            {m.away.name}
+                          </AppText>
                         </View>
                       </Card>
                     </Pressable>
@@ -120,15 +132,14 @@ export default function Calendario() {
 }
 
 const styles = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  bannerText: { flex: 1, minWidth: 160 },
-  round: { gap: 10 },
-  match: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTouchSize + 24, padding: 12 },
-  side: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sideEnd: { justifyContent: 'flex-end' },
-  name: { fontSize: 17, flexShrink: 1 },
-  center: { alignItems: 'center', gap: 4 },
-  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
-  score: { color: colors.accent, fontSize: 20, fontWeight: '700' },
+  round: { gap: 8 },
+  // 3-column grid: equal side columns around a fixed-width center column.
+  match: { flexDirection: 'row', alignItems: 'center', minHeight: minTouchSize + 20, paddingHorizontal: 8, paddingVertical: 10 },
+  side: { flex: 1, flexBasis: 0, minWidth: 0, alignItems: 'center', gap: 4 },
+  name: { fontSize: 15, lineHeight: 18, textAlign: 'center', alignSelf: 'stretch' },
+  center: { width: 84, alignItems: 'center', gap: 4 },
+  pill: { width: 72, alignItems: 'center', paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
+  score: { color: colors.accent, fontSize: 19, fontWeight: '700' },
   time: { color: colors.text, fontSize: 13 },
+  status: { fontSize: 12, textAlign: 'center', alignSelf: 'stretch' },
 });
