@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Card, PrimaryButton, Screen, SectionTitle } from '@/components';
 import { roleLabel, useSession } from '@/features/auth';
-import { ConnectionCheck } from '@/features/diagnostics/ConnectionCheck';
+import { ConnectionCheck, DiagnosticLogPanel } from '@/features/diagnostics';
 import { colors } from '@/theme';
 
 export default function Cuenta() {
@@ -43,6 +43,7 @@ export default function Cuenta() {
 
       <SectionTitle>Diagnóstico</SectionTitle>
       <ConnectionCheck />
+      <DiagnosticLogPanel />
     </Screen>
   );
 }

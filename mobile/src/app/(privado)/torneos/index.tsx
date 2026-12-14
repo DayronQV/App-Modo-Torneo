@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Brand, Card, HeroBanner, PrimaryButton, Screen, SectionTitle, TeamBadge } from '@/components';
 import { useSession } from '@/features/auth';
+import { ConnectivityBanner, useConnectivity } from '@/features/diagnostics';
 import {
   EmptyState,
   feedbackFromCatalogSync,
@@ -23,12 +24,14 @@ import { colors, radii } from '@/theme';
 export default function Torneos() {
   const router = useRouter();
   const { firstDownloadPending, dismissFirstDownload } = useSession();
+  const { state: connectivity } = useConnectivity();
   const { syncingCatalog, isSyncingTournament, initialDownload, refreshHome, syncTournament } = useTournamentSync();
   const read = useLocalRead(loadHome, []);
   const [feedback, setFeedback] = useState<SyncFeedback | null>(null);
   const autoTriggered = useRef(false);
 
   const hasCachedData = read.state.kind === 'ok' && read.state.value.tournaments.length > 0;
+  const featuredLastUpdate = read.state.kind === 'ok' ? read.state.value.featured?.tournament.lastUpdate ?? null : null;
 
   const runInitialDownload = useCallback(async () => {
     setFeedback(null);
@@ -41,14 +44,14 @@ export default function Torneos() {
       if (result.tournaments.length === 0) {
         setFeedback({ tone: 'ok', message: 'Tu cuenta aún no tiene torneos asignados.' });
       } else if (result.snapshot) {
-        setFeedback(feedbackFromSnapshotSync(result.snapshot, { hasCachedData: false }));
+        setFeedback(feedbackFromSnapshotSync(result.snapshot, { hasCachedData: false, deviceOnline: connectivity.deviceOnline }));
       } else {
         setFeedback({ tone: 'ok', message: 'Elige un torneo para descargarlo y consultarlo sin conexión.' });
       }
       return;
     }
-    setFeedback(feedbackFromCatalogSync(result, { hasCachedData }));
-  }, [initialDownload, dismissFirstDownload, hasCachedData]);
+    setFeedback(feedbackFromCatalogSync(result, { hasCachedData, deviceOnline: connectivity.deviceOnline }));
+  }, [initialDownload, dismissFirstDownload, hasCachedData, connectivity.deviceOnline]);
 
   // After login, fetch the catalog (and snapshot when there is a single tournament) once.
   useEffect(() => {
@@ -60,13 +63,13 @@ export default function Torneos() {
   async function handleRefresh() {
     setFeedback(null);
     const result = await refreshHome();
-    setFeedback(feedbackFromCatalogSync(result, { hasCachedData }));
+    setFeedback(feedbackFromCatalogSync(result, { hasCachedData, deviceOnline: connectivity.deviceOnline }));
   }
 
   async function handleDownloadTournament(torneoId: string) {
     setFeedback(null);
     const result = await syncTournament(torneoId, { validateSession: true });
-    setFeedback(feedbackFromSnapshotSync(result, { hasCachedData: false }));
+    setFeedback(feedbackFromSnapshotSync(result, { hasCachedData: false, deviceOnline: connectivity.deviceOnline }));
   }
 
   function openCalendar(torneoId: string) {
@@ -80,6 +83,11 @@ export default function Torneos() {
         <RefreshButton loading={syncingCatalog} onPress={handleRefresh} />
       </View>
 
+      <ConnectivityBanner
+        lastUpdate={featuredLastUpdate}
+        retrying={syncingCatalog}
+        onRetry={() => void handleRefresh()}
+      />
       <SyncFeedbackBanner feedback={feedback} />
 
       {firstDownloadPending ? (

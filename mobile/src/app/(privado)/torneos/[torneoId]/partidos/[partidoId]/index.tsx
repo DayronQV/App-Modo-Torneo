@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Card, PrimaryButton, Screen, SectionTitle, TeamBadge } from '@/components';
 import { useSession } from '@/features/auth';
+import { ConnectivityBanner, useConnectivity } from '@/features/diagnostics';
 import {
   EmptyState,
   feedbackFromSnapshotSync,
@@ -24,15 +25,18 @@ export default function DetallePartido() {
   const { isOrganizer } = useSession();
   const { torneoId, partidoId } = useLocalSearchParams<{ torneoId: string; partidoId: string }>();
   const read = useLocalRead((repository) => loadMatchDetail(repository, torneoId, partidoId), [torneoId, partidoId]);
+  const { state: connectivity } = useConnectivity();
   const { isSyncingTournament, syncTournament } = useTournamentSync();
   const [feedback, setFeedback] = useState<SyncFeedback | null>(null);
   const syncing = isSyncingTournament(torneoId);
+  const lastUpdate =
+    read.state.kind === 'ok' && read.state.value.state === 'ready' ? read.state.value.lastUpdate : null;
 
   async function handleSync(hasCachedData: boolean) {
     if (!torneoId) return;
     setFeedback(null);
     const result = await syncTournament(torneoId, { validateSession: true });
-    setFeedback(feedbackFromSnapshotSync(result, { hasCachedData }));
+    setFeedback(feedbackFromSnapshotSync(result, { hasCachedData, deviceOnline: connectivity.deviceOnline }));
   }
 
   return (
@@ -41,6 +45,11 @@ export default function DetallePartido() {
         title="Detalle del partido"
         showBack
         backHref={{ pathname: '/torneos/[torneoId]/calendario', params: { torneoId } }}
+      />
+      <ConnectivityBanner
+        lastUpdate={lastUpdate}
+        retrying={syncing}
+        onRetry={torneoId ? () => void handleSync(lastUpdate !== null) : undefined}
       />
       <SyncFeedbackBanner feedback={feedback} />
 

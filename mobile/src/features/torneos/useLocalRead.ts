@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useSession } from '@/features/auth';
 import { getAccountRepository } from '@/features/auth/localAccount';
+import { diagnosticLogger } from '@/features/diagnostics';
 import { getLocalDataVersion, subscribeLocalDataChanged } from './localEvents';
 import { createAccountReader, type ReadRepository, type ReadResult } from './reader';
 
@@ -40,8 +41,16 @@ export function useLocalRead<T>(
     if (!sameScope) {
       setState({ kind: 'loading' });
     }
+    const started = Date.now();
     readAccount(userId, loader).then((result) => {
-      if (!cancelled) setState(result);
+      if (cancelled) return;
+      diagnosticLogger.record({
+        type: 'local-read',
+        action: 'sqlite-query',
+        outcome: result.kind,
+        durationMs: Date.now() - started,
+      });
+      setState(result);
     });
     return () => {
       cancelled = true;
