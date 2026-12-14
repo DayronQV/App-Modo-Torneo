@@ -103,7 +103,7 @@ export default function Tabla() {
                     <View
                       key={row.team.id}
                       accessible
-                      accessibilityLabel={`${row.position}. ${row.team.name}`}
+                      accessibilityLabel={`${row.position}. ${row.team.name}, ${row.played} partidos jugados, ${row.points} puntos, diferencia de goles ${row.goalDifference}`}
                       style={[styles.row, i > 0 && styles.divider]}>
                       <AppText style={styles.pos}>{row.position}</AppText>
                       <View style={[styles.team, styles.teamCell]}>
