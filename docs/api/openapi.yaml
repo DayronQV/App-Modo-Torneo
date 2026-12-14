@@ -435,6 +435,15 @@ components:
           type: string
           pattern: '^[A-Z0-9]+$'
           description: Código alfanumérico único dentro del torneo.
+        escudo_url:
+          type: [string, 'null']
+          maxLength: 300
+          pattern: '^https://'
+          description: >-
+            Dirección HTTPS del escudo (PNG o SVG) en `crests.football-data.org`, o `null` si el equipo
+            no tiene escudo (torneo de demostración o importado antes de que existiera el campo).
+            Campo aditivo: los clientes que no lo conocen lo ignoran. El escudo pertenece a su club;
+            la app solo lo muestra y lo guarda en caché.
     Jornada:
       type: object
       required: [numero, partidos]
