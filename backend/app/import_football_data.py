@@ -102,7 +102,11 @@ def _assign_codes(teams: dict[int, dict]) -> dict[int, str]:
 
 def _tournament_name(payload: dict, competition: str, season: int) -> str:
     name = _text((payload.get("competition") or {}).get("name")) or competition
-    season_info = payload.get("season") or {}
+    # The response root has no season object; each match carries it.
+    first_match = next((m for m in payload.get("matches", []) if isinstance(m, dict)), {})
+    season_info = payload.get("season") or first_match.get("season") or {}
+    if not isinstance(season_info, dict):
+        season_info = {}
     try:
         first = int(str(season_info["startDate"])[:4])
         last = int(str(season_info["endDate"])[:4])

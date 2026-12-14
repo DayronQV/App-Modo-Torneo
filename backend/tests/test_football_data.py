@@ -264,6 +264,11 @@ class MappingTests(unittest.TestCase):
         payload["competition"] = {"name": "FIFA World Cup"}
         self.assertEqual(build_plan(payload, "WC", 2026).tournament_name, "FIFA World Cup 2026")
 
+    def test_the_season_dates_may_come_from_the_matches(self):
+        payload = sample_payload()
+        payload["matches"][0]["season"] = payload.pop("season")
+        self.assertEqual(build_plan(payload, "PL", 2025).tournament_name, "Premier League 2025/2026")
+
     def test_imported_matches_carry_no_score_or_status_from_the_provider(self):
         plan = build_plan(sample_payload(), "PL", 2025)
         self.assertFalse(hasattr(plan.matches[0], "goles_local"))
