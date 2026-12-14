@@ -233,3 +233,39 @@ test('expire drops credentials but keeps the downloaded copy', async () => {
   assert.ok(!log.some((entry) => entry.startsWith('purge')));
   assert.ok(log.includes('release'));
 });
+
+test('validateActive refreshes deadlines on 200, drops on 401 and keeps session on network error', async () => {
+  const ok = setup();
+  await ok.manager.restore(() => {});
+  const changes = [];
+  const valid = await ok.manager.validateActive((s) => changes.push(s));
+  assert.equal(valid.status, 'valid');
+  assert.equal(valid.session.offlineUntil, NOW + 48 * HOUR);
+  assert.equal(changes.length, 1);
+
+  const offline = setup({ fetchSession: async () => { throw new ApiError('network'); } });
+  await offline.manager.restore(() => {});
+  const unreachable = await offline.manager.validateActive(() => {});
+  assert.equal(unreachable.status, 'unreachable');
+  assert.ok(offline.manager.current());
+
+  const rejected = setup({ stored: null, fetchSession: async () => { throw http401('SESION_EXPIRADA'); } });
+  await rejected.manager.signIn(session());
+  const dropChanges = [];
+  const invalid = await rejected.manager.validateActive((s) => dropChanges.push(s));
+  assert.equal(invalid.status, 'invalid');
+  assert.equal(rejected.manager.current(), null);
+  assert.deepEqual(dropChanges, [null]);
+});
+
+test('invalidateIfUnauthorized clears session only for 401 session errors', async () => {
+  const { manager, storage } = setup();
+  await manager.restore(() => {});
+  const changes = [];
+  assert.equal(await manager.invalidateIfUnauthorized(new ApiError('unavailable'), (s) => changes.push(s)), false);
+  assert.ok(manager.current());
+  assert.equal(await manager.invalidateIfUnauthorized(http401('SESION_INVALIDA'), (s) => changes.push(s)), true);
+  assert.equal(manager.current(), null);
+  assert.equal(await storage.load(), null);
+  assert.deepEqual(changes, [null]);
+});

@@ -4,18 +4,22 @@ import { api, setTokenProvider } from '@/data/remote';
 import { hasDownload, purgeAccount, releaseAccount } from './localAccount';
 import { secureSessionStorage } from './secureStoreBackend';
 import { isOrganizer, isSessionActive, toSession, type Session, type SessionStorage } from './session';
-import { createSessionManager } from './sessionManager';
+import { createSessionManager, type SessionValidationResult } from './sessionManager';
 
 type SessionContextValue = {
   session: Session | null;
   /** True while the stored session is being restored; guards must not redirect yet. */
   loading: boolean;
   isOrganizer: boolean;
-  /** True right after a login until the first-download prompt is dismissed (issue #12). */
+  /** True right after a login until the initial download finishes or is dismissed. */
   firstDownloadPending: boolean;
   dismissFirstDownload: () => void;
   signIn: (credentials: { correo: string; contrasena: string }) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Re-validates the active session before a manual refresh. */
+  validateSession: (signal?: AbortSignal) => Promise<SessionValidationResult>;
+  /** Clears the local session when a protected endpoint returns 401 SESION_INVALIDA / SESION_EXPIRADA. */
+  invalidateIfUnauthorized: (error: unknown) => Promise<boolean>;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -104,6 +108,16 @@ export function SessionProvider({ children, storage }: { children: ReactNode; st
     await local;
   }, [apply, manager]);
 
+  const validateSession = useCallback(
+    (signal?: AbortSignal) => manager.validateActive(apply, signal),
+    [apply, manager],
+  );
+
+  const invalidateIfUnauthorized = useCallback(
+    (error: unknown) => manager.invalidateIfUnauthorized(error, apply),
+    [apply, manager],
+  );
+
   const value = useMemo<SessionContextValue>(() => {
     const active = isSessionActive(session) ? session : null;
     return {
@@ -114,8 +128,10 @@ export function SessionProvider({ children, storage }: { children: ReactNode; st
       dismissFirstDownload: () => setFirstDownloadPending(false),
       signIn,
       signOut,
+      validateSession,
+      invalidateIfUnauthorized,
     };
-  }, [session, loading, firstDownloadPending, signIn, signOut]);
+  }, [session, loading, firstDownloadPending, signIn, signOut, validateSession, invalidateIfUnauthorized]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

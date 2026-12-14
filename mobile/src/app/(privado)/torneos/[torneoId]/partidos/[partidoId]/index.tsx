@@ -1,10 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Card, PrimaryButton, Screen, SectionTitle, TeamBadge } from '@/components';
 import { useSession } from '@/features/auth';
-import { EmptyState, loadMatchDetail, NotDownloadedState, ReadBoundary, useLocalRead } from '@/features/torneos';
+import {
+  EmptyState,
+  feedbackFromSnapshotSync,
+  loadMatchDetail,
+  NotDownloadedState,
+  ReadBoundary,
+  RefreshButton,
+  SyncFeedbackBanner,
+  useLocalRead,
+  useTournamentSync,
+  type SyncFeedback,
+} from '@/features/torneos';
 import { colors, fonts, fontSizes } from '@/theme';
 
 export default function DetallePartido() {
@@ -12,6 +24,16 @@ export default function DetallePartido() {
   const { isOrganizer } = useSession();
   const { torneoId, partidoId } = useLocalSearchParams<{ torneoId: string; partidoId: string }>();
   const read = useLocalRead((repository) => loadMatchDetail(repository, torneoId, partidoId), [torneoId, partidoId]);
+  const { isSyncingTournament, syncTournament } = useTournamentSync();
+  const [feedback, setFeedback] = useState<SyncFeedback | null>(null);
+  const syncing = isSyncingTournament(torneoId);
+
+  async function handleSync(hasCachedData: boolean) {
+    if (!torneoId) return;
+    setFeedback(null);
+    const result = await syncTournament(torneoId, { validateSession: true });
+    setFeedback(feedbackFromSnapshotSync(result, { hasCachedData }));
+  }
 
   return (
     <Screen>
@@ -20,10 +42,19 @@ export default function DetallePartido() {
         showBack
         backHref={{ pathname: '/torneos/[torneoId]/calendario', params: { torneoId } }}
       />
+      <SyncFeedbackBanner feedback={feedback} />
 
       <ReadBoundary read={read} reload={read.reload}>
         {(detail) => {
-          if (detail.state === 'not-downloaded') return <NotDownloadedState />;
+          if (detail.state === 'not-downloaded') {
+            return (
+              <NotDownloadedState
+                downloading={syncing}
+                error={feedback?.tone === 'error' ? feedback.message : null}
+                onDownload={torneoId ? () => void handleSync(false) : undefined}
+              />
+            );
+          }
           if (detail.state === 'not-found') {
             return (
               <EmptyState
@@ -37,7 +68,8 @@ export default function DetallePartido() {
             <>
               <Card style={styles.banner}>
                 <Ionicons name="trophy-outline" size={32} color={colors.accent} />
-                <AppText variant="section">{detail.tournamentName}</AppText>
+                <AppText variant="section" style={styles.bannerTitle}>{detail.tournamentName}</AppText>
+                <RefreshButton loading={syncing} onPress={() => void handleSync(true)} />
               </Card>
 
               <View style={{ gap: 6 }}>
@@ -89,7 +121,8 @@ export default function DetallePartido() {
 }
 
 const styles = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
+  bannerTitle: { flex: 1, minWidth: 140 },
   when: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4 },
   score: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
   team: { flex: 1, alignItems: 'center', gap: 8 },

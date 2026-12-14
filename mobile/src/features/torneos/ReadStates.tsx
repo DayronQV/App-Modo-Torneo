@@ -26,15 +26,34 @@ function MessageCard({ icon, title, children }: { icon: IconName; title: string;
   );
 }
 
-/** No local copy yet. The download itself arrives with issue #12. */
-export function NotDownloadedState() {
+/** No local copy yet. Allows downloading the tournament snapshot directly. */
+export function NotDownloadedState({
+  onDownload,
+  downloading = false,
+  error,
+}: {
+  onDownload?: () => void;
+  downloading?: boolean;
+  error?: string | null;
+} = {}) {
   return (
     <MessageCard icon="cloud-download-outline" title="Aún no hay datos guardados">
       <AppText variant="muted" style={styles.centered}>
-        Este torneo todavía no se descargó al teléfono. Cuando lo descargues podrás consultarlo sin conexión.
+        Este torneo todavía no se descargó al teléfono. Descárgalo para consultarlo sin conexión.
       </AppText>
-      {/* Placeholder: the real download is issue #12. */}
-      <PrimaryButton label="Descargar (próximamente)" icon="download-outline" disabled onPress={() => {}} />
+      {error ? (
+        <AppText variant="muted" style={[styles.centered, styles.error]}>
+          {error}
+        </AppText>
+      ) : null}
+      {onDownload ? (
+        <PrimaryButton
+          label={downloading ? 'Descargando…' : 'Descargar torneo'}
+          icon="download-outline"
+          disabled={downloading}
+          onPress={onDownload}
+        />
+      ) : null}
     </MessageCard>
   );
 }
@@ -90,4 +109,5 @@ const styles = StyleSheet.create({
   loading: { paddingVertical: 48, alignItems: 'center' },
   card: { alignItems: 'center', gap: 12 },
   centered: { textAlign: 'center' },
+  error: { color: colors.warningText },
 });
