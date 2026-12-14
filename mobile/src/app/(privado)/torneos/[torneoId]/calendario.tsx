@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppHeader, AppText, Card, Screen, SectionTitle, TeamBadge } from '@/components';
+import { AppHeader, AppText, Card, Screen, SectionTitle, TeamBadge, DataAttribution } from '@/components';
 import { ConnectivityBanner, useConnectivity } from '@/features/diagnostics';
 import {
   EmptyState,
@@ -113,6 +113,8 @@ export default function Calendario() {
           );
         }}
       </ReadBoundary>
+
+      <DataAttribution />
     </Screen>
   );
 }

@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Brand, Card, HeroBanner, PrimaryButton, Screen, SectionTitle, TeamBadge } from '@/components';
+import { AppText, Brand, Card, HeroBanner, PrimaryButton, Screen, SectionTitle, TeamBadge, DataAttribution } from '@/components';
 import { useSession } from '@/features/auth';
 import { ConnectivityBanner, useConnectivity } from '@/features/diagnostics';
 import {
@@ -205,6 +205,8 @@ export default function Torneos() {
           );
         }}
       </ReadBoundary>
+
+      <DataAttribution />
     </Screen>
   );
 }
