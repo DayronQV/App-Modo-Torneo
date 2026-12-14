@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Card, Screen, TeamBadge } from '@/components';
+import { ConnectivityBanner, useConnectivity } from '@/features/diagnostics';
 import {
   EmptyState,
   feedbackFromSnapshotSync,
@@ -31,20 +32,28 @@ const columns = [
 export default function Tabla() {
   const { torneoId } = useLocalSearchParams<{ torneoId: string }>();
   const read = useLocalRead((repository) => loadStandings(repository, torneoId), [torneoId]);
+  const { state: connectivity } = useConnectivity();
   const { isSyncingTournament, syncTournament } = useTournamentSync();
   const [feedback, setFeedback] = useState<SyncFeedback | null>(null);
   const syncing = isSyncingTournament(torneoId);
+  const lastUpdate =
+    read.state.kind === 'ok' && read.state.value.state === 'ready' ? read.state.value.lastUpdate : null;
 
   async function handleSync(hasCachedData: boolean) {
     if (!torneoId) return;
     setFeedback(null);
     const result = await syncTournament(torneoId, { validateSession: true });
-    setFeedback(feedbackFromSnapshotSync(result, { hasCachedData }));
+    setFeedback(feedbackFromSnapshotSync(result, { hasCachedData, deviceOnline: connectivity.deviceOnline }));
   }
 
   return (
     <Screen>
       <AppHeader showBack backHref="/torneos" />
+      <ConnectivityBanner
+        lastUpdate={lastUpdate}
+        retrying={syncing}
+        onRetry={torneoId ? () => void handleSync(lastUpdate !== null) : undefined}
+      />
       <SyncFeedbackBanner feedback={feedback} />
 
       <ReadBoundary read={read} reload={read.reload}>

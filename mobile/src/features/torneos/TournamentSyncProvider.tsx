@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api } from '@/data/remote';
 import { useSession } from '@/features/auth';
 import { getAccountRepository } from '@/features/auth/localAccount';
+import { diagnosticLogger, useConnectivity } from '@/features/diagnostics';
 import { notifyLocalDataChanged } from './localEvents';
 import {
   createTournamentSyncManager,
@@ -26,22 +27,70 @@ const TournamentSyncContext = createContext<TournamentSyncContextValue | null>(n
 
 export function TournamentSyncProvider({ children }: { children: ReactNode }) {
   const { session, validateSession, invalidateIfUnauthorized } = useSession();
+  const { reportSuccess, reportFailure } = useConnectivity();
 
   const validateRef = useRef(validateSession);
   validateRef.current = validateSession;
   const invalidateRef = useRef(invalidateIfUnauthorized);
   invalidateRef.current = invalidateIfUnauthorized;
+  const reportSuccessRef = useRef(reportSuccess);
+  reportSuccessRef.current = reportSuccess;
+  const reportFailureRef = useRef(reportFailure);
+  reportFailureRef.current = reportFailure;
 
   const manager = useRef(
     createTournamentSyncManager({
-      fetchCatalog: (token, signal) => api.listTournaments({ token, signal }),
-      fetchSnapshot: (tournamentId, token, signal) => api.getSnapshot(tournamentId, { token, signal }),
-      validateSession: (signal) => validateRef.current(signal),
+      fetchCatalog: async (token, signal) => {
+        const started = Date.now();
+        try {
+          const response = await api.listTournaments({ token, signal });
+          reportSuccessRef.current('GET /torneos', Date.now() - started);
+          return response;
+        } catch (error) {
+          await reportFailureRef.current('GET /torneos', error, Date.now() - started);
+          throw error;
+        }
+      },
+      fetchSnapshot: async (tournamentId, token, signal) => {
+        const started = Date.now();
+        try {
+          const response = await api.getSnapshot(tournamentId, { token, signal });
+          reportSuccessRef.current('GET /snapshot', Date.now() - started);
+          return response;
+        } catch (error) {
+          await reportFailureRef.current('GET /snapshot', error, Date.now() - started);
+          throw error;
+        }
+      },
+      validateSession: async (signal) => {
+        const started = Date.now();
+        const result = await validateRef.current(signal);
+        if (result.status === 'valid') {
+          reportSuccessRef.current('GET /auth/session', Date.now() - started);
+        } else if (result.status === 'unreachable' || result.status === 'invalid') {
+          await reportFailureRef.current('GET /auth/session', result.error, Date.now() - started);
+        }
+        return result;
+      },
       getRepository: getAccountRepository,
       onSessionInvalid: async (error) => {
+        diagnosticLogger.record({
+          type: 'session',
+          action: 'invalidate',
+          outcome: 'error',
+          code: 'SESION_INVALIDA',
+          detail: 'La sesión fue rechazada por el servidor.',
+        });
         await invalidateRef.current(error);
       },
-      onDataChanged: notifyLocalDataChanged,
+      onDataChanged: () => {
+        diagnosticLogger.record({
+          type: 'local-write',
+          action: 'sqlite-sync-update',
+          outcome: 'ok',
+        });
+        notifyLocalDataChanged();
+      },
     }),
   ).current;
 
@@ -55,18 +104,43 @@ export function TournamentSyncProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => manager.setActiveSession(null), [manager]);
 
-  const initialDownload = useCallback(
-    () => manager.syncCatalog({ validateSession: false, autoDownloadSingle: true }),
-    [manager],
-  );
+  const initialDownload = useCallback(async () => {
+    const started = Date.now();
+    const result = await manager.syncCatalog({ validateSession: false, autoDownloadSingle: true });
+    diagnosticLogger.record({
+      type: 'sync',
+      action: 'initial-download',
+      outcome: result.status === 'ok' ? 'ok' : result.status === 'cancelled' ? 'cancelled' : 'error',
+      durationMs: Date.now() - started,
+    });
+    return result;
+  }, [manager]);
 
-  const refreshHome = useCallback(
-    () => manager.syncCatalog({ validateSession: true, refreshFeatured: true }),
-    [manager],
-  );
+  const refreshHome = useCallback(async () => {
+    const started = Date.now();
+    const result = await manager.syncCatalog({ validateSession: true, refreshFeatured: true });
+    diagnosticLogger.record({
+      type: 'sync',
+      action: 'refresh-home',
+      outcome: result.status === 'ok' ? 'ok' : result.status === 'cancelled' ? 'cancelled' : 'error',
+      durationMs: Date.now() - started,
+    });
+    return result;
+  }, [manager]);
 
   const syncTournament = useCallback(
-    (tournamentId: string, options?: { validateSession?: boolean }) => manager.syncTournament(tournamentId, options),
+    async (tournamentId: string, options?: { validateSession?: boolean }) => {
+      const started = Date.now();
+      const result = await manager.syncTournament(tournamentId, options);
+      diagnosticLogger.record({
+        type: 'sync',
+        action: 'sync-tournament',
+        outcome: result.status === 'ok' ? 'ok' : result.status === 'cancelled' ? 'cancelled' : 'error',
+        code: result.status === 'not-found' ? 'TORNEO_NO_ENCONTRADO' : undefined,
+        durationMs: Date.now() - started,
+      });
+      return result;
+    },
     [manager],
   );
 

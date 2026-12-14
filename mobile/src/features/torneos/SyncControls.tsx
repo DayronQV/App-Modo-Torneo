@@ -2,18 +2,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components';
-import { describeApiError } from '@/data/remote';
+import { classifyApiError } from '@/features/diagnostics';
 import { colors, minTouchSize, radii, spacing } from '@/theme';
 import type { CatalogSyncResult, SnapshotSyncResult } from './syncManager';
 
 export type SyncFeedback =
   | { tone: 'ok'; message: string }
-  | { tone: 'error'; message: string };
+  | { tone: 'error'; title?: string; message: string };
 
 /** Maps a snapshot sync result into user-facing feedback while cached data stays visible. */
 export function feedbackFromSnapshotSync(
   result: SnapshotSyncResult,
-  options: { hasCachedData?: boolean } = {},
+  options: { hasCachedData?: boolean; deviceOnline?: boolean | null } = {},
 ): SyncFeedback | null {
   switch (result.status) {
     case 'ok':
@@ -23,15 +23,17 @@ export function feedbackFromSnapshotSync(
     case 'not-found':
       return {
         tone: 'error',
+        title: 'Torneo no disponible',
         message: 'Este torneo ya no está disponible para tu cuenta. Se retiró su copia local.',
       };
     case 'error': {
-      const detail = describeApiError(result.error);
+      const classified = classifyApiError(result.error, { deviceOnline: options.deviceOnline });
       return {
         tone: 'error',
-        message: options.hasCachedData
-          ? `${detail} Se conserva la última copia guardada.`
-          : detail,
+        title: classified.title,
+        message: options.hasCachedData && classified.preserveLocalData
+          ? `${classified.message} Se conserva la última copia guardada.`
+          : classified.message,
       };
     }
     case 'session-invalid':
@@ -42,7 +44,7 @@ export function feedbackFromSnapshotSync(
 
 export function feedbackFromCatalogSync(
   result: CatalogSyncResult,
-  options: { hasCachedData?: boolean } = {},
+  options: { hasCachedData?: boolean; deviceOnline?: boolean | null } = {},
 ): SyncFeedback | null {
   if (result.status === 'ok') {
     if (result.snapshot) {
@@ -51,12 +53,13 @@ export function feedbackFromCatalogSync(
     return { tone: 'ok', message: 'Lista de torneos actualizada.' };
   }
   if (result.status === 'error') {
-    const detail = describeApiError(result.error);
+    const classified = classifyApiError(result.error, { deviceOnline: options.deviceOnline });
     return {
       tone: 'error',
-      message: options.hasCachedData
-        ? `${detail} Se conserva la última copia guardada.`
-        : detail,
+      title: classified.title,
+      message: options.hasCachedData && classified.preserveLocalData
+        ? `${classified.message} Se conserva la última copia guardada.`
+        : classified.message,
     };
   }
   return null;
@@ -102,9 +105,14 @@ export function SyncFeedbackBanner({ feedback }: { feedback: SyncFeedback | null
         size={20}
         color={isError ? colors.warningText : colors.accent}
       />
-      <AppText style={[styles.bannerText, isError ? styles.bannerTextError : styles.bannerTextOk]}>
-        {feedback.message}
-      </AppText>
+      <View style={styles.bannerBody}>
+        {feedback.tone === 'error' && feedback.title ? (
+          <AppText style={[styles.bannerTitle, styles.bannerTextError]}>{feedback.title}</AppText>
+        ) : null}
+        <AppText style={[styles.bannerText, isError ? styles.bannerTextError : styles.bannerTextOk]}>
+          {feedback.message}
+        </AppText>
+      </View>
     </View>
   );
 }
@@ -140,7 +148,9 @@ const styles = StyleSheet.create({
     borderColor: colors.warningBorder,
     backgroundColor: colors.warningBackground,
   },
-  bannerText: { flex: 1, fontSize: 14 },
+  bannerBody: { flex: 1, gap: 2 },
+  bannerTitle: { fontSize: 15, fontWeight: '700' },
+  bannerText: { fontSize: 14 },
   bannerTextOk: { color: colors.text },
   bannerTextError: { color: colors.warningText },
 });

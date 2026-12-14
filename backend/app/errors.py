@@ -38,6 +38,15 @@ class ApiError(Exception):
 
 async def api_error_handler(request: Request, error: ApiError) -> JSONResponse:
     headers = {"WWW-Authenticate": "Bearer"} if error.status == 401 else None
+    log_level = logging.WARNING if error.status >= 500 else logging.INFO
+    logger.log(
+        log_level,
+        "api_error method=%s path=%s status=%d codigo=%s",
+        request.method,
+        request.url.path,
+        error.status,
+        error.code,
+    )
     return JSONResponse(
         status_code=error.status,
         content={"error": {"codigo": error.code, "mensaje": error.message, "detalles": []}},
@@ -51,6 +60,12 @@ async def validation_error_handler(request: Request, error: RequestValidationErr
         {"campo": ".".join(str(part) for part in entry["loc"][1:]), "motivo": "Valor inválido."}
         for entry in error.errors()
     ]
+    logger.info(
+        "validation_error method=%s path=%s status=422 fields=%d",
+        request.method,
+        request.url.path,
+        len(details),
+    )
     return JSONResponse(status_code=422, content={
         "error": {"codigo": "VALIDACION", "mensaje": "Corrige los datos enviados.", "detalles": details},
     })
