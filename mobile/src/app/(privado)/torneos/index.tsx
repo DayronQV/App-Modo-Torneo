@@ -137,8 +137,10 @@ export default function Torneos() {
                       <View style={styles.heroTitle}>
                         <Ionicons name="trophy-outline" size={44} color={colors.accent} />
                         <View style={styles.heroText}>
-                          <AppText variant="heading">{tournament.name}</AppText>
-                          <AppText variant="label">
+                          <AppText variant="heading" numberOfLines={2} style={styles.heroShadow}>
+                            {tournament.name}
+                          </AppText>
+                          <AppText variant="label" numberOfLines={1} style={[styles.heroShadow, styles.heroDate]}>
                             {syncing
                               ? 'Descargando copia local…'
                               : tournament.lastUpdate
@@ -217,6 +219,8 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   heroTitle: { position: 'absolute', left: 16, bottom: 14, right: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radii.sm },
   heroText: { flex: 1 },
+  heroShadow: { textShadowColor: 'rgba(0, 0, 0, 0.85)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
+  heroDate: { color: colors.text },
   download: { gap: 12 },
   later: { alignItems: 'center', justifyContent: 'center', minHeight: 48 },
   match: { gap: 12 },
