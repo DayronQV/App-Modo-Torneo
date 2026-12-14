@@ -25,6 +25,12 @@ export type SignOutResult = {
   revoked: Promise<void>;
 };
 
+export type SessionValidationResult =
+  | { status: 'valid'; session: Session }
+  | { status: 'invalid'; error?: unknown }
+  | { status: 'unreachable'; error: unknown }
+  | { status: 'stale' };
+
 /**
  * Owns the lifecycle of the persisted session: restore, validate, sign in and sign out.
  * Plain TypeScript with injected dependencies so it can be tested without Expo.
@@ -42,6 +48,25 @@ export function createSessionManager(deps: SessionManagerDeps) {
     controller.abort();
     controller = new AbortController();
     return { id: ++epoch, signal: controller.signal };
+  }
+
+  function linkSignal(external?: AbortSignal): { signal: AbortSignal; cleanup: () => void } {
+    if (!external) return { signal: controller.signal, cleanup: () => {} };
+    const combined = new AbortController();
+    const abort = () => combined.abort();
+    if (controller.signal.aborted || external.aborted) {
+      combined.abort();
+      return { signal: combined.signal, cleanup: () => {} };
+    }
+    controller.signal.addEventListener('abort', abort, { once: true });
+    external.addEventListener('abort', abort, { once: true });
+    return {
+      signal: combined.signal,
+      cleanup: () => {
+        controller.signal.removeEventListener('abort', abort);
+        external.removeEventListener('abort', abort);
+      },
+    };
   }
 
   async function clearCredentials() {
@@ -154,9 +179,72 @@ export function createSessionManager(deps: SessionManagerDeps) {
       } catch {
         await release();
       }
+    } else if (previous) {
+      // Same account signing in again: invalidate handles from the prior session.
+      await release();
     }
     await deps.storage.save(next);
     current = next;
+  }
+
+  /**
+   * Re-validates the active session against `GET /auth/session` (used before manual refresh).
+   * Updates `offlineUntil` on success, drops credentials on 401 session errors, and keeps the
+   * local session intact on connectivity or server failures.
+   */
+  async function validateActive(
+    onChange: (session: Session | null) => void,
+    signal?: AbortSignal,
+  ): Promise<SessionValidationResult> {
+    const active = current;
+    const expectedEpoch = epoch;
+    if (!active) return { status: 'stale' };
+    const linked = linkSignal(signal);
+    try {
+      const response = await deps.fetchSession(active.token, linked.signal);
+      if (expectedEpoch !== epoch || current?.token !== active.token) return { status: 'stale' };
+      const refreshed = refreshSession(active, response);
+      if (!refreshed) {
+        await drop();
+        if (expectedEpoch === epoch) onChange(null);
+        return { status: 'invalid' };
+      }
+      try {
+        await deps.storage.save(refreshed);
+      } catch {
+        // Keep the refreshed in-memory session even if persistence fails.
+      }
+      if (expectedEpoch !== epoch || current?.token !== active.token) return { status: 'stale' };
+      current = refreshed;
+      onChange(refreshed);
+      return { status: 'valid', session: refreshed };
+    } catch (error) {
+      if (expectedEpoch !== epoch || current?.token !== active.token) return { status: 'stale' };
+      const outcome = classifyValidationError(error);
+      if (outcome === 'cancelled') return { status: 'stale' };
+      if (outcome === 'invalid') {
+        await drop();
+        if (expectedEpoch === epoch) onChange(null);
+        return { status: 'invalid', error };
+      }
+      return { status: 'unreachable', error };
+    } finally {
+      linked.cleanup();
+    }
+  }
+
+  /** Drops the active session if a protected API call returned 401 SESION_INVALIDA / SESION_EXPIRADA. */
+  async function invalidateIfUnauthorized(
+    error: unknown,
+    onChange: (session: Session | null) => void,
+  ): Promise<boolean> {
+    if (classifyValidationError(error) !== 'invalid') return false;
+    const expectedEpoch = epoch;
+    if (!current) return true;
+    begin();
+    await drop();
+    if (epoch === expectedEpoch + 1) onChange(null);
+    return true;
   }
 
   /** Called when the server expiry passes. Keeps the downloaded copy. */
@@ -195,7 +283,7 @@ export function createSessionManager(deps: SessionManagerDeps) {
     return { local, revoked };
   }
 
-  return { restore, signIn, signOut, expire, current: () => current };
+  return { restore, signIn, signOut, expire, validateActive, invalidateIfUnauthorized, current: () => current };
 }
 
 export type SessionManager = ReturnType<typeof createSessionManager>;

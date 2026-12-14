@@ -1,14 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { getLocalStorage } from '@/data/local';
 import { useSession } from '@/features/auth';
+import { getAccountRepository } from '@/features/auth/localAccount';
+import { getLocalDataVersion, subscribeLocalDataChanged } from './localEvents';
 import { createAccountReader, type ReadRepository, type ReadResult } from './reader';
 
-const readAccount = createAccountReader(async (userId) => (await getLocalStorage()).openAccount(userId));
+const readAccount = createAccountReader(getAccountRepository);
 
 export type LocalReadState<T> = { kind: 'loading' } | ReadResult<T>;
 
-/** Reads from the account's SQLite copy. Never touches the network. Re-runs when `deps` change. */
+/**
+ * Reads from the account's SQLite copy. Never touches the network.
+ * Re-runs when `deps` change or when local SQLite data is updated after a sync.
+ */
 export function useLocalRead<T>(
   loader: (repository: ReadRepository) => Promise<T>,
   deps: readonly unknown[],
@@ -17,11 +21,25 @@ export function useLocalRead<T>(
   const userId = session?.user.id;
   const [state, setState] = useState<LocalReadState<T>>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [dataVersion, setDataVersion] = useState(getLocalDataVersion);
+  const lastScope = useRef<{ userId: string | undefined; deps: readonly unknown[] }>({ userId: undefined, deps: [] });
+
+  useEffect(() => subscribeLocalDataChanged(() => setDataVersion(getLocalDataVersion())), []);
 
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    setState({ kind: 'loading' });
+    const sameScope =
+      lastScope.current.userId === userId
+      && lastScope.current.deps.length === deps.length
+      && lastScope.current.deps.every((value, index) => Object.is(value, deps[index]));
+    lastScope.current = { userId, deps };
+
+    // Only show a full-screen spinner when changing user or route parameters;
+    // background reloads after a sync keep the current view visible.
+    if (!sameScope) {
+      setState({ kind: 'loading' });
+    }
     readAccount(userId, loader).then((result) => {
       if (!cancelled) setState(result);
     });
@@ -29,7 +47,7 @@ export function useLocalRead<T>(
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, attempt, ...deps]);
+  }, [userId, attempt, dataVersion, ...deps]);
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
   return { state, reload };

@@ -1,23 +1,54 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Card, Screen, SectionTitle, TeamBadge } from '@/components';
-import { EmptyState, loadCalendar, NotDownloadedState, ReadBoundary, useLocalRead } from '@/features/torneos';
+import {
+  EmptyState,
+  feedbackFromSnapshotSync,
+  loadCalendar,
+  NotDownloadedState,
+  ReadBoundary,
+  RefreshButton,
+  SyncFeedbackBanner,
+  useLocalRead,
+  useTournamentSync,
+  type SyncFeedback,
+} from '@/features/torneos';
 import { colors, minTouchSize } from '@/theme';
 
 export default function Calendario() {
   const router = useRouter();
   const { torneoId } = useLocalSearchParams<{ torneoId: string }>();
   const read = useLocalRead((repository) => loadCalendar(repository, torneoId), [torneoId]);
+  const { isSyncingTournament, syncTournament } = useTournamentSync();
+  const [feedback, setFeedback] = useState<SyncFeedback | null>(null);
+  const syncing = isSyncingTournament(torneoId);
+
+  async function handleSync(hasCachedData: boolean) {
+    if (!torneoId) return;
+    setFeedback(null);
+    const result = await syncTournament(torneoId, { validateSession: true });
+    setFeedback(feedbackFromSnapshotSync(result, { hasCachedData }));
+  }
 
   return (
     <Screen>
       <AppHeader title="Calendario" showBack backHref="/torneos" />
+      <SyncFeedbackBanner feedback={feedback} />
 
       <ReadBoundary read={read} reload={read.reload}>
         {(calendar) => {
-          if (calendar.state === 'not-downloaded') return <NotDownloadedState />;
+          if (calendar.state === 'not-downloaded') {
+            return (
+              <NotDownloadedState
+                downloading={syncing}
+                error={feedback?.tone === 'error' ? feedback.message : null}
+                onDownload={torneoId ? () => void handleSync(false) : undefined}
+              />
+            );
+          }
           return (
             <>
               <Card style={styles.banner}>
@@ -26,6 +57,7 @@ export default function Calendario() {
                   <AppText variant="section">{calendar.tournamentName}</AppText>
                   <AppText variant="muted">Última actualización: {calendar.lastUpdate}</AppText>
                 </View>
+                <RefreshButton loading={syncing} onPress={() => void handleSync(true)} />
               </Card>
 
               {calendar.empty ? (
@@ -77,8 +109,8 @@ export default function Calendario() {
 }
 
 const styles = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  bannerText: { flex: 1 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
+  bannerText: { flex: 1, minWidth: 160 },
   round: { gap: 10 },
   match: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: minTouchSize + 24, padding: 12 },
   side: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },

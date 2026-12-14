@@ -1,16 +1,73 @@
-import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Brand, Card, HeroBanner, PrimaryButton, Screen, SectionTitle, TeamBadge } from '@/components';
 import { useSession } from '@/features/auth';
-import { EmptyState, loadHome, NotDownloadedState, ReadBoundary, useLocalRead } from '@/features/torneos';
+import {
+  EmptyState,
+  feedbackFromCatalogSync,
+  feedbackFromSnapshotSync,
+  loadHome,
+  NotDownloadedState,
+  ReadBoundary,
+  RefreshButton,
+  SyncFeedbackBanner,
+  useLocalRead,
+  useTournamentSync,
+  type SyncFeedback,
+} from '@/features/torneos';
 import { colors, radii } from '@/theme';
 
 export default function Torneos() {
   const router = useRouter();
   const { firstDownloadPending, dismissFirstDownload } = useSession();
+  const { syncingCatalog, isSyncingTournament, initialDownload, refreshHome, syncTournament } = useTournamentSync();
   const read = useLocalRead(loadHome, []);
+  const [feedback, setFeedback] = useState<SyncFeedback | null>(null);
+  const autoTriggered = useRef(false);
+
+  const hasCachedData = read.state.kind === 'ok' && read.state.value.tournaments.length > 0;
+
+  const runInitialDownload = useCallback(async () => {
+    setFeedback(null);
+    const result = await initialDownload();
+    if (result.status === 'ok') {
+      const snapshotFailed = result.snapshot && result.snapshot.status === 'error';
+      if (!snapshotFailed) {
+        dismissFirstDownload();
+      }
+      if (result.tournaments.length === 0) {
+        setFeedback({ tone: 'ok', message: 'Tu cuenta aún no tiene torneos asignados.' });
+      } else if (result.snapshot) {
+        setFeedback(feedbackFromSnapshotSync(result.snapshot, { hasCachedData: false }));
+      } else {
+        setFeedback({ tone: 'ok', message: 'Elige un torneo para descargarlo y consultarlo sin conexión.' });
+      }
+      return;
+    }
+    setFeedback(feedbackFromCatalogSync(result, { hasCachedData }));
+  }, [initialDownload, dismissFirstDownload, hasCachedData]);
+
+  // After login, fetch the catalog (and snapshot when there is a single tournament) once.
+  useEffect(() => {
+    if (!firstDownloadPending || autoTriggered.current) return;
+    autoTriggered.current = true;
+    void runInitialDownload();
+  }, [firstDownloadPending, runInitialDownload]);
+
+  async function handleRefresh() {
+    setFeedback(null);
+    const result = await refreshHome();
+    setFeedback(feedbackFromCatalogSync(result, { hasCachedData }));
+  }
+
+  async function handleDownloadTournament(torneoId: string) {
+    setFeedback(null);
+    const result = await syncTournament(torneoId, { validateSession: true });
+    setFeedback(feedbackFromSnapshotSync(result, { hasCachedData: false }));
+  }
 
   function openCalendar(torneoId: string) {
     router.push({ pathname: '/torneos/[torneoId]/calendario', params: { torneoId } });
@@ -18,7 +75,12 @@ export default function Torneos() {
 
   return (
     <Screen>
-      <Brand />
+      <View style={styles.topRow}>
+        <Brand />
+        <RefreshButton loading={syncingCatalog} onPress={handleRefresh} />
+      </View>
+
+      <SyncFeedbackBanner feedback={feedback} />
 
       {firstDownloadPending ? (
         <Card style={styles.download}>
@@ -26,8 +88,12 @@ export default function Torneos() {
           <AppText variant="muted">
             Guarda el calendario y la tabla en tu teléfono para consultarlos sin conexión.
           </AppText>
-          {/* Placeholder: the real download is issue #12. */}
-          <PrimaryButton label="Descargar (próximamente)" icon="download-outline" disabled onPress={() => {}} />
+          <PrimaryButton
+            label={syncingCatalog ? 'Descargando…' : 'Descargar ahora'}
+            icon="download-outline"
+            disabled={syncingCatalog}
+            onPress={() => void runInitialDownload()}
+          />
           <Pressable accessibilityRole="button" onPress={dismissFirstDownload} style={styles.later}>
             <AppText variant="label">Más tarde</AppText>
           </Pressable>
@@ -40,33 +106,41 @@ export default function Torneos() {
             return (
               <EmptyState
                 title="Sin torneos guardados"
-                detail="Cuando descargues tus torneos aparecerán aquí y podrás abrirlos sin conexión."
+                detail="Pulsa Actualizar cuando tengas conexión para descargar tus torneos y consultarlos sin red."
               />
             );
           }
           const { featured } = home;
+          const firstUndownloaded = home.tournaments.find((item) => !item.downloaded);
           return (
             <>
               <SectionTitle>Mis torneos</SectionTitle>
-              {home.tournaments.map((tournament) => (
-                <Pressable
-                  key={tournament.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={tournament.name}
-                  onPress={() => openCalendar(tournament.id)}>
-                  <HeroBanner height={featured?.tournament.id === tournament.id ? 190 : 120}>
-                    <View style={styles.heroTitle}>
-                      <Ionicons name="trophy-outline" size={44} color={colors.accent} />
-                      <View style={styles.heroText}>
-                        <AppText variant="heading">{tournament.name}</AppText>
-                        <AppText variant="label">
-                          {tournament.lastUpdate ? `Actualizado: ${tournament.lastUpdate}` : 'Aún sin descargar'}
-                        </AppText>
+              {home.tournaments.map((tournament) => {
+                const syncing = isSyncingTournament(tournament.id);
+                return (
+                  <Pressable
+                    key={tournament.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={tournament.name}
+                    onPress={() => openCalendar(tournament.id)}>
+                    <HeroBanner height={featured?.tournament.id === tournament.id ? 190 : 120}>
+                      <View style={styles.heroTitle}>
+                        <Ionicons name="trophy-outline" size={44} color={colors.accent} />
+                        <View style={styles.heroText}>
+                          <AppText variant="heading">{tournament.name}</AppText>
+                          <AppText variant="label">
+                            {syncing
+                              ? 'Descargando copia local…'
+                              : tournament.lastUpdate
+                                ? `Actualizado: ${tournament.lastUpdate}`
+                                : 'Aún sin descargar'}
+                          </AppText>
+                        </View>
                       </View>
-                    </View>
-                  </HeroBanner>
-                </Pressable>
-              ))}
+                    </HeroBanner>
+                  </Pressable>
+                );
+              })}
 
               {featured ? (
                 <>
@@ -107,7 +181,17 @@ export default function Torneos() {
                   />
                 </>
               ) : (
-                <NotDownloadedState />
+                <NotDownloadedState
+                  downloading={firstUndownloaded ? isSyncingTournament(firstUndownloaded.id) : syncingCatalog}
+                  error={feedback?.tone === 'error' ? feedback.message : null}
+                  onDownload={() => {
+                    if (firstUndownloaded) {
+                      void handleDownloadTournament(firstUndownloaded.id);
+                    } else {
+                      void handleRefresh();
+                    }
+                  }}
+                />
               )}
             </>
           );
@@ -118,6 +202,7 @@ export default function Torneos() {
 }
 
 const styles = StyleSheet.create({
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   heroTitle: { position: 'absolute', left: 16, bottom: 14, right: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radii.sm },
   heroText: { flex: 1 },
   download: { gap: 12 },
