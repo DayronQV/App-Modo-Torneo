@@ -6,7 +6,7 @@ export {
 export { TournamentSyncProvider, useTournamentSync } from './TournamentSyncProvider';
 export { useLocalRead } from './useLocalRead';
 export {
-  loadCalendar, loadDefaultTournamentId, loadHome, loadMatchDetail, loadStandings,
+  loadCalendar, loadDefaultTournamentId, loadHome, loadMatchDetail, loadStandings, resolveSelectedRound, roundNavigation,
   type MatchView, type TeamView,
 } from './views';
 export {

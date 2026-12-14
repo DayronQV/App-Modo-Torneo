@@ -116,7 +116,59 @@ export async function loadHome(repository: ReadRepository): Promise<HomeView> {
 
 export type CalendarView =
   | { state: 'not-downloaded' }
-  | { state: 'ready'; tournamentName: string; lastUpdate: string; rounds: { number: number; matches: MatchView[] }[]; empty: boolean };
+  | {
+      state: 'ready';
+      tournamentName: string;
+      lastUpdate: string;
+      rounds: { number: number; matches: MatchView[] }[];
+      /** Round to open first (see `defaultRoundNumber`); null when the tournament has no matches. */
+      defaultRound: number | null;
+      empty: boolean;
+    };
+
+/**
+ * Round the calendar opens on: the one holding the next scheduled match, else the last round with matches.
+ * Round numbers come from the data, so they may not start at 1 or be contiguous. Null when there are no matches.
+ */
+export function defaultRoundNumber(rounds: Round[]): number | null {
+  const withMatches = rounds.filter((round) => round.partidos.length > 0);
+  if (withMatches.length === 0) return null;
+  const next = findNextMatch(withMatches);
+  if (next) {
+    const holder = withMatches.find((round) => round.partidos.includes(next));
+    if (holder) return holder.numero;
+  }
+  return Math.max(...withMatches.map((round) => round.numero));
+}
+
+/** Keeps the user's selection while it still exists; otherwise falls back to the default round. */
+export function resolveSelectedRound(
+  available: readonly number[],
+  selected: number | null,
+  fallback: number | null,
+): number | null {
+  if (selected !== null && available.includes(selected)) return selected;
+  if (fallback !== null && available.includes(fallback)) return fallback;
+  return available.length > 0 ? Math.max(...available) : null;
+}
+
+export type RoundNavigation = {
+  /** Previous and next round numbers, null at either end. */
+  previous: number | null;
+  next: number | null;
+  /** Highest round number, shown as the total in "Jornada N de M". */
+  last: number | null;
+};
+
+export function roundNavigation(available: readonly number[], current: number | null): RoundNavigation {
+  const sorted = [...available].sort((a, b) => a - b);
+  const index = current === null ? -1 : sorted.indexOf(current);
+  return {
+    previous: index > 0 ? sorted[index - 1] : null,
+    next: index >= 0 && index < sorted.length - 1 ? sorted[index + 1] : null,
+    last: sorted.length > 0 ? sorted[sorted.length - 1] : null,
+  };
+}
 
 export async function loadCalendar(repository: ReadRepository, tournamentId: string | undefined): Promise<CalendarView> {
   if (!isValidId(tournamentId)) return { state: 'not-downloaded' };
@@ -132,6 +184,7 @@ export async function loadCalendar(repository: ReadRepository, tournamentId: str
     tournamentName: tournament.nombre,
     lastUpdate: lastUpdateLabel(tournament.generado_en),
     rounds: withMatches,
+    defaultRound: defaultRoundNumber(rounds),
     empty: withMatches.length === 0,
   };
 }
