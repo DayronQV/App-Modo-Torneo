@@ -28,7 +28,10 @@ Este documento registra la ejecución funcional de las pruebas de supervivencia 
 | **P04** | Cierre completo de la app y reapertura sin conexión | Aprobado | [`p04-p05-calendario-offline.jpg`](evidencias/p04-p05-calendario-offline.jpg) |
 | **P05** | Navegación y consulta offline de listados, detalle de partido, tabla y última actualización | Aprobado | [`p04-p05-calendario-offline.jpg`](evidencias/p04-p05-calendario-offline.jpg), [`p05-detalle-partido-offline.jpg`](evidencias/p05-detalle-partido-offline.jpg), [`p05-tabla-offline.jpg`](evidencias/p05-tabla-offline.jpg), [`p05-diagnostico-sqlite-offline.jpg`](evidencias/p05-diagnostico-sqlite-offline.jpg) |
 | **RF12** | Cierre de sesión offline, bloqueo local y autenticación con segunda cuenta | Aprobado | [`rf12-cierre-sesion-offline.jpg`](evidencias/rf12-cierre-sesion-offline.jpg), [`rf12-segunda-cuenta-participante.jpg`](evidencias/rf12-segunda-cuenta-participante.jpg) |
-| **P06–P10** | Escritura confirmada, conflicto de versión, refresco remoto y caída/recuperación del backend | Pendiente (Issue #19) | Se registrará en la issue #19 |
+| **P06** | Intento de registro de marcador sin red sin comunicar éxito y preservando datos locales | Aprobado | [`p06-marcador-no-confirmado-offline.jpg`](evidencias/p06-marcador-no-confirmado-offline.jpg), [`p06-detalle-conservado-sin-cambios.jpg`](evidencias/p06-detalle-conservado-sin-cambios.jpg) |
+| **409 (extra)** | Intento de registro con versión antigua tras edición concurrente (`409 CONFLICTO_VERSION`) | Aprobado | [`p06-409-enviando-version-antigua.jpg`](evidencias/p06-409-enviando-version-antigua.jpg), [`p06-409-conflicto-version.jpg`](evidencias/p06-409-conflicto-version.jpg) |
+| **P07–P08** | Recuperación de red, actualización manual y reflejo de marcador modificado desde otra sesión | Aprobado | [`p08-detalle-actualizado-1-3.jpg`](evidencias/p08-detalle-actualizado-1-3.jpg), [`p07-p08-tabla-actualizada-servidor.jpg`](evidencias/p07-p08-tabla-actualizada-servidor.jpg) |
+| **P09–P10** | Caída del backend con Internet activo y recuperación sin reinstalar | Pendiente (Issue #19) | Pendiente de detener/reiniciar `api` en EC2 |
 
 ---
 
@@ -124,4 +127,66 @@ Este documento registra la ejecución funcional de las pruebas de supervivencia 
 
 ## Bloque 2: Pruebas de supervivencia P06 a P10 (Issue #19)
 
-*Pendiente de ejecución y documentación en la issue #19 (intento de registro de marcador sin red, conflicto de versión `409 CONFLICTO_VERSION`, actualización tras cambio desde otra sesión, caída del backend con Internet activo y recuperación sin reinstalar).*
+### P06 — Operación remota sin conexión (degradación controlada)
+
+- **Procedimiento:**
+  1. Con la cuenta `organizador@modotorneo.ec` y la copia local actualizada de **Copa Universitaria UPSE 2026** (`Industrial Atlético 1 – 0 Sistemas FC`, `Última actualización: 14 dic 2026, 13:14`), abrir **Detalle del partido → Editar marcador**.
+  2. Activar el **modo avión** (sin Wi-Fi ni datos móviles), ingresar `2 – 1` y pulsar **Confirmar marcador**.
+  3. Regresar al detalle del partido para comprobar que los datos locales no cambiaron.
+- **Resultado esperado:** La app no comunica éxito, informa explícitamente que el resultado no se confirmó por falta de conexión, ofrece **Reintentar** y conserva intactos el marcador anterior (`1 – 0`) y la tabla local.
+- **Resultado real:** Se mostró el banner **Sin Internet** junto a la alerta **Resultado no confirmado — No hay conexión a Internet. Puedes seguir consultando los datos guardados. Se conserva el resultado anterior y la tabla local. Puedes reintentar.** El detalle y la tabla locales permanecieron intactos en `1 – 0`.
+- **Estado:** Aprobado.
+- **Evidencias:**
+
+![P06 — Intento de envío sin conexión sin confirmar éxito](evidencias/p06-marcador-no-confirmado-offline.jpg)
+![P06 — Detalle local conservado intacto tras envío fallido](evidencias/p06-detalle-conservado-sin-cambios.jpg)
+
+---
+
+### Caso adicional de P06 — Conflicto de versión (`409 CONFLICTO_VERSION`)
+
+- **Procedimiento:**
+  1. Mantener abierta en el teléfono la pantalla **Registrar resultado** de `Industrial Atlético vs Sistemas FC` (`10000000-0000-4000-8000-000000000205`) cargada con `version: 2` (`1 – 0`).
+  2. Desde una segunda sesión autenticada de organizador (Swagger UI en `https://3-210-113-156.sslip.io/docs`), ejecutar `PUT /api/v1/torneos/10000000-0000-4000-8000-000000000001/partidos/10000000-0000-4000-8000-000000000205/resultado` con `{"goles_local": 1, "goles_visitante": 3, "version_esperada": 2}`, obteniendo `200` (`version: 3`, `revision_torneo: 4`).
+  3. Con conectividad restablecida en el teléfono, intentar enviar `2 – 0` usando la versión obsoleta (`version_esperada: 2`).
+- **Resultado esperado:** Durante el envío muestra estado de progreso (`Enviando al servidor...` / botón `ENVIANDO...` deshabilitado). Al recibir `409 CONFLICTO_VERSION`, no sobrescribe el resultado remoto, refresca el detalle vigente (`1 – 3`) y avisa al organizador antes de permitir un nuevo envío.
+- **Resultado real:** La app bloqueó el doble envío mientras transmitía, recibió `409 CONFLICTO_VERSION`, actualizó automáticamente la vista a `Resultado actual 1 – 3` (steppers en `1` y `3`) y mostró el aviso **El partido cambió — Otro organizador registró un resultado. Revisa el marcador vigente antes de reintentar.**
+- **Estado:** Aprobado.
+- **Evidencias:**
+
+![409 — Envío en progreso con versión antigua](evidencias/p06-409-enviando-version-antigua.jpg)
+![409 — Conflicto de versión detectado y detalle refrescado a 1 – 3](evidencias/p06-409-conflicto-version.jpg)
+
+---
+
+### P07 y P08 — Recuperación de conectividad, actualización y reflejo de cambios remotos
+
+- **Procedimiento:**
+  1. Restablecer la conectividad del dispositivo tras las pruebas en modo avión (P07).
+  2. Tras el cambio remoto confirmado desde la segunda sesión (`Industrial Atlético 1 – 3 Sistemas FC`, `version: 3`, `revision_torneo: 4`), pulsar **Actualizar** desde la app (P08).
+  3. Comprobar el detalle del partido y la tabla de posiciones actualizada junto a la nueva fecha de actualización.
+- **Resultado esperado:** La comunicación se restablece sin errores, el snapshot se descarga y persiste en SQLite, el detalle refleja `1 – 3 (Finalizado)`, la tabla recalcula puntos/goles sin duplicar partidos y la marca de última actualización avanza.
+- **Resultado real:**
+  - En **Detalle del partido** se reflejó `Industrial Atlético 1 – 3 Sistemas FC (Finalizado)` con `Última actualización: 14 dic 2026, 13:20`.
+  - En **Tabla de posiciones** apareció la confirmación **Datos actualizados desde el servidor.** (`Última actualización: 14 dic 2026, 13:20`) con la clasificación actualizada: `SIS` 9 pts (3 PJ, 3 PG, 8 GF, 2 GC, DG +6), `IND` 2 pts (3 PJ, 0 PG, 2 PE, 1 PP, 4 GF, 6 GC, DG -2), `TEL` 1 pt y `ELE` 1 pt.
+- **Estado:** Aprobado *(verificación rápida de persistencia en modo avión de `1 – 3` se anexará junto a P09–P10)*.
+- **Evidencias:**
+
+![P08 — Detalle actualizado a 1 – 3 tras cambio desde otra sesión](evidencias/p08-detalle-actualizado-1-3.jpg)
+![P07 y P08 — Tabla de posiciones actualizada desde el servidor](evidencias/p07-p08-tabla-actualizada-servidor.jpg)
+
+---
+
+### Casos complementarios de resiliencia (verificados en pruebas automatizadas)
+
+Además de las pruebas en el teléfono físico, las suites automatizadas de `mobile/` (`npm run test:remote`, `npm run test:sync`, `npm run test:diagnostics`, `npm run test:results`) y `backend/` (`test_diagnostics.py`, `test_tournaments.py`, `test_results.py`) verifican con SQLite real y respuestas controladas:
+
+- **Respuesta inválida (JSON malformado o fuera de contrato):** clasificada como `Respuesta inesperada`; conserva el snapshot anterior y su fecha sin modificar SQLite ni cerrar sesión.
+- **Error del servidor (`500 ERROR_INTERNO` / `503 SERVICIO_NO_DISPONIBLE`):** clasificado como `Servidor no disponible`; conserva los datos locales, no invalida la sesión y permite reintentar.
+- **Tiempo de espera agotado (timeout de 8 segundos):** aborta la solicitud, clasifica como `Servidor no disponible` (`TIEMPO_AGOTADO`), mantiene intacta la copia local y no deja estados de carga indefinidos.
+
+---
+
+### P09 y P10 — Caída del backend con Internet activo y recuperación sin reinstalar
+
+*Pendiente de capturar deteniendo y reiniciando el contenedor `api` en EC2 (`compose.prod.yaml`) manteniendo Wi-Fi/datos activos en el Tecno Spark 40 Plus.*
