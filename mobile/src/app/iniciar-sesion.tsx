@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
-import { useRef, useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText, Brand, HeroPhoto, PrimaryButton, Screen, SectionTitle } from '@/components';
 import { SessionLoading, useSession } from '@/features/auth';
 import { hasErrors, loginErrorToForm, validateLogin, type LoginFormErrors } from '@/features/auth/loginForm';
+import { useKeyboardVisible } from '@/components/useKeyboardVisible';
 import { colors, minTouchSize, radii, spacing } from '@/theme';
 
 export default function IniciarSesion() {
@@ -16,6 +17,9 @@ export default function IniciarSesion() {
   const [loading, setLoading] = useState(false);
   // Synchronous guard: state updates lag, so a quick double tap could send two requests.
   const submitting = useRef(false);
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
+  // The photo wastes space while typing on small screens, so hide it with the keyboard open.
+  const keyboardVisible = useKeyboardVisible();
   const [errors, setErrors] = useState<LoginFormErrors>({ fields: {} });
 
   if (restoring) return <SessionLoading />;
@@ -42,7 +46,7 @@ export default function IniciarSesion() {
   return (
     <Screen>
       <Brand />
-      <HeroPhoto source={require('../../assets/login-estadio.webp')} height={190} />
+      {keyboardVisible ? null : <HeroPhoto source={require('../../assets/login-estadio.webp')} height={190} />}
       <SectionTitle>Iniciar sesión</SectionTitle>
 
       {errors.general ? (
@@ -62,6 +66,9 @@ export default function IniciarSesion() {
           editable={!loading}
           keyboardType="email-address"
           onChangeText={setCorreo}
+          onSubmitEditing={() => passwordInput.current?.focus()}
+          returnKeyType="next"
+          submitBehavior="submit"
           placeholder="correo@ejemplo.com"
           placeholderTextColor={colors.textMuted}
           style={[styles.input, errors.fields.correo && styles.inputError]}
@@ -80,6 +87,8 @@ export default function IniciarSesion() {
             editable={!loading}
             onChangeText={setContrasena}
             onSubmitEditing={submit}
+            ref={passwordInput}
+            returnKeyType="go"
             secureTextEntry={!showPassword}
             style={[styles.input, styles.passwordInput, errors.fields.contrasena && styles.inputError]}
             value={contrasena}
