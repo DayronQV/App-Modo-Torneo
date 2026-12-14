@@ -64,7 +64,7 @@ function normalizeId(raw: string): string | null {
 
 /**
  * Coordinates HTTP downloads (`GET /torneos` and `GET /torneos/{id}/snapshot`) with the SQLite
- * repository. Enforces at most one in-flight download per account/tournament, validates session
+ * repository. Enforces at most one in-flight download per account/tournament and runs snapshot downloads one at a time, validates session
  * on manual refresh, preserves cached snapshots on failure, invalidates revoked tournaments and
  * discards late responses when the session changes or closes.
  */
@@ -76,6 +76,9 @@ export function createTournamentSyncManager(deps: SyncManagerDeps) {
   const inFlightCatalog = new Map<string, Promise<CatalogSyncResult>>();
   const inFlightSnapshots = new Map<string, Promise<SnapshotSyncResult>>();
   const activeTournamentIds = new Set<string>();
+  // Snapshot downloads run one at a time: parsing and saving several large snapshots together only
+  // makes every one of them (and every local read behind them) slower.
+  let snapshotQueueTail: Promise<unknown> = Promise.resolve();
   const listeners = new Set<() => void>();
 
   function emit() {
@@ -99,6 +102,7 @@ export function createTournamentSyncManager(deps: SyncManagerDeps) {
     inFlightCatalog.clear();
     inFlightSnapshots.clear();
     activeTournamentIds.clear();
+    snapshotQueueTail = Promise.resolve();
     emit();
   }
 
@@ -130,7 +134,10 @@ export function createTournamentSyncManager(deps: SyncManagerDeps) {
     const { signal } = controller;
     const shouldValidate = options.validateSession ?? true;
 
+    const turn = snapshotQueueTail;
     const task = (async (): Promise<SnapshotSyncResult> => {
+      await turn;
+      if (!isCurrent(expectedEpoch, userId)) return { status: 'cancelled' };
       let repository: SyncRepository;
       try {
         repository = await deps.getRepository(userId);
@@ -200,6 +207,7 @@ export function createTournamentSyncManager(deps: SyncManagerDeps) {
       }
     })();
 
+    snapshotQueueTail = task.then(() => undefined, () => undefined);
     inFlightSnapshots.set(key, task);
     activeTournamentIds.add(tournamentId);
     emit();

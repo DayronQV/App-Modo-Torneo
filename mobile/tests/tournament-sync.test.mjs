@@ -377,3 +377,73 @@ test('session switch or logout aborts in-flight download and discards late respo
   assert.equal(await repoA.getTournament(T1), null);
   env.db.close();
 });
+
+test('downloads several tournaments one at a time, in order, and shows all of them as syncing', async () => {
+  const gates = new Map();
+  const order = [];
+  let running = 0;
+  let maxRunning = 0;
+  const env = await setup({
+    fetchSnapshot: async (id) => {
+      order.push(id);
+      running += 1;
+      maxRunning = Math.max(maxRunning, running);
+      await new Promise((resolve) => gates.set(id, resolve));
+      running -= 1;
+      return makeSnapshot({ id });
+    },
+  });
+
+  const first = env.manager.syncTournament(T1, { validateSession: false });
+  const second = env.manager.syncTournament(T2, { validateSession: false });
+  assert.deepEqual([...env.manager.getState().syncingTournaments].sort(), [T1, T2]);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(order, [T1]);
+  gates.get(T1)();
+  assert.equal((await first).status, 'ok');
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(order, [T1, T2]);
+  gates.get(T2)();
+  assert.equal((await second).status, 'ok');
+  assert.equal(maxRunning, 1);
+  assert.equal(env.manager.getState().syncingTournaments.size, 0);
+  env.db.close();
+});
+
+test('a failed download does not block the next one in the queue', async () => {
+  const env = await setup({
+    fetchSnapshot: async (id) => {
+      if (id === T1) throw new ApiError('network', { mensaje: 'sin conexión' });
+      return makeSnapshot({ id });
+    },
+  });
+  const [first, second] = await Promise.all([
+    env.manager.syncTournament(T1, { validateSession: false }),
+    env.manager.syncTournament(T2, { validateSession: false }),
+  ]);
+  assert.equal(first.status, 'error');
+  assert.equal(second.status, 'ok');
+  env.db.close();
+});
+
+test('a session change cancels downloads that were still waiting in the queue', async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const fetched = [];
+  const env = await setup({
+    fetchSnapshot: async (id) => {
+      fetched.push(id);
+      await gate;
+      return makeSnapshot({ id });
+    },
+  });
+  const first = env.manager.syncTournament(T1, { validateSession: false });
+  const second = env.manager.syncTournament(T2, { validateSession: false });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  env.manager.setActiveSession({ userId: USER_B, token: 'tok-b' });
+  release();
+  assert.equal((await first).status, 'cancelled');
+  assert.equal((await second).status, 'cancelled');
+  assert.deepEqual(fetched, [T1]);
+  env.db.close();
+});
