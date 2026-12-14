@@ -8,10 +8,11 @@ Aplicación Android para consultar jornadas, partidos y posiciones de un torneo 
 
 | Ruta | Contenido |
 | --- | --- |
-| `mobile/` | App React Native con Expo y TypeScript. SQLite y SecureStore se integrarán al implementar los flujos de datos y sesión. |
+| `mobile/` | App React Native con Expo y TypeScript. Guarda los datos en SQLite y la sesión en el Keystore del dispositivo. |
 | `backend/` | API con FastAPI y Python, acceso a PostgreSQL e imagen Docker. |
 | `compose.yaml` | Servicios locales de FastAPI y PostgreSQL. |
-| `docs/ACTIVIDAD_BEYOND_THE_BROWSER.md` | Requisitos, pruebas y entregables de la actividad. |
+| `compose.prod.yaml` y `deploy/` | Despliegue en producción (API, PostgreSQL y proxy HTTPS). |
+| `docs/` | Arquitectura, pruebas, despliegue, contrato de la API y demás documentación. Ver el índice más abajo. |
 
 ## Arranque local
 
@@ -197,6 +198,22 @@ El primer acuerdo entre los tres es el contrato de la API para usuarios, equipos
 
 Trabajen en ramas por tarea y revisen en equipo los cambios al contrato antes de integrarlos.
 
-## Trabajo pendiente
+## Torneos reales e imágenes
 
-Quedan por integrar la autenticación en el móvil, la persistencia offline, las consultas del torneo y el registro de resultados. La elección del alojamiento, la APK de entrega y las evidencias P01 a P10 se completarán después de implementar esos flujos. Consulta el [enunciado completo](docs/ACTIVIDAD_BEYOND_THE_BROWSER.md).
+- **Torneos reales.** El backend importa equipos y calendarios de competiciones reales (Premier League, LaLiga y Champions League 2026/27) desde football-data.org. La app muestra la atribución exigida por el proveedor. Los marcadores no se importan: los registra el organizador. Ver [`docs/FOOTBALL_DATA.md`](docs/FOOTBALL_DATA.md).
+- **Escudos.** Se muestran los escudos de los clubes con fines académicos; pertenecen a sus titulares y no deben usarse comercialmente.
+- **Imágenes de la interfaz.** Las fotografías del inicio de sesión y de la lista de torneos fueron generadas con inteligencia artificial. Ver [`docs/IMAGENES.md`](docs/IMAGENES.md).
+
+## Documentación
+
+| Tema | Documento |
+| --- | --- |
+| Arquitectura, flujos, sesión y estrategia offline | [`docs/arquitectura.md`](docs/arquitectura.md) |
+| Pruebas de supervivencia P01 a P10 y evidencias | [`docs/pruebas.md`](docs/pruebas.md) |
+| Contrato de la API | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) |
+| Despliegue en AWS | [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md) |
+| Compilación de la APK | [`docs/COMPILACION_APK.md`](docs/COMPILACION_APK.md) |
+| Cuentas y torneo de demostración | [`docs/TORNEO_DEMO.md`](docs/TORNEO_DEMO.md) |
+| Enunciado de la actividad | [`docs/ACTIVIDAD_BEYOND_THE_BROWSER.md`](docs/ACTIVIDAD_BEYOND_THE_BROWSER.md) |
+
+La APK firmada está en [GitHub Releases](https://github.com/DayronQV/App-Modo-Torneo/releases/latest).
