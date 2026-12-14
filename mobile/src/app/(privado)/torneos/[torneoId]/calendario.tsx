@@ -1,22 +1,26 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { AppHeader, AppText, Card, Screen, SectionTitle, TeamBadge, DataAttribution } from '@/components';
+import { AppHeader, Screen, DataAttribution } from '@/components';
 import { ConnectivityBanner, useConnectivity } from '@/features/diagnostics';
 import {
   EmptyState,
   feedbackFromSnapshotSync,
   loadCalendar,
+  MatchRow,
   NotDownloadedState,
   ReadBoundary,
+  resolveSelectedRound,
+  roundNavigation,
+  RoundSelector,
   SyncFeedbackBanner,
   TournamentHeader,
   useLocalRead,
   useTournamentSync,
   type SyncFeedback,
 } from '@/features/torneos';
-import { colors, minTouchSize } from '@/theme';
+import { spacing } from '@/theme';
 
 export default function Calendario() {
   const router = useRouter();
@@ -26,8 +30,25 @@ export default function Calendario() {
   const { isSyncingTournament, syncTournament } = useTournamentSync();
   const [feedback, setFeedback] = useState<SyncFeedback | null>(null);
   const syncing = isSyncingTournament(torneoId);
-  const lastUpdate =
-    read.state.kind === 'ok' && read.state.value.state === 'ready' ? read.state.value.lastUpdate : null;
+  const ready = read.state.kind === 'ok' && read.state.value.state === 'ready' ? read.state.value : null;
+  const lastUpdate = ready ? ready.lastUpdate : null;
+
+  // The user's pick is tied to the tournament; reloads after a sync keep it while that round still exists.
+  const [choice, setChoice] = useState<{ torneoId: string | undefined; round: number } | null>(null);
+  const roundNumbers = useMemo(() => (ready ? ready.rounds.map((round) => round.number) : []), [ready]);
+  const activeRound = resolveSelectedRound(
+    roundNumbers,
+    choice && choice.torneoId === torneoId ? choice.round : null,
+    ready ? ready.defaultRound : null,
+  );
+  const navigation = roundNavigation(roundNumbers, activeRound);
+  const selectRound = useCallback((round: number) => setChoice({ torneoId, round }), [torneoId]);
+
+  const openMatch = useCallback(
+    (partidoId: string) =>
+      router.push({ pathname: '/torneos/[torneoId]/partidos/[partidoId]', params: { torneoId, partidoId } }),
+    [router, torneoId],
+  );
 
   async function handleSync(hasCachedData: boolean) {
     if (!torneoId) return;
@@ -70,57 +91,25 @@ export default function Calendario() {
                 <EmptyState title="Sin partidos" detail="Este torneo todavía no tiene partidos en la copia guardada." />
               ) : null}
 
-              {calendar.rounds.map((round) => (
-                <View key={round.number} style={styles.round}>
-                  <SectionTitle>{`Jornada ${round.number}`}</SectionTitle>
-                  {round.matches.map((m) => (
-                    <Pressable
-                      key={m.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${m.home.name} contra ${m.away.name}`}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/torneos/[torneoId]/partidos/[partidoId]',
-                          params: { torneoId, partidoId: m.id },
-                        })
-                      }>
-                      <Card style={styles.match}>
-                        <View style={styles.side}>
-                          <TeamBadge team={m.home} size={36} />
-                          <AppText variant="section" numberOfLines={2} style={styles.name}>
-                            {m.home.name}
-                          </AppText>
-                        </View>
-                        <View style={styles.center}>
-                          <View style={styles.pill}>
-                            <AppText
-                              numberOfLines={1}
-                              adjustsFontSizeToFit
-                              minimumFontScale={0.8}
-                              style={m.scoreLabel ? styles.score : styles.time}>
-                              {m.scoreLabel ?? m.kickoff}
-                            </AppText>
-                          </View>
-                          <AppText
-                            variant="muted"
-                            numberOfLines={1}
-                            adjustsFontSizeToFit
-                            minimumFontScale={0.75}
-                            style={styles.status}>
-                            {m.statusLabel}
-                          </AppText>
-                        </View>
-                        <View style={styles.side}>
-                          <TeamBadge team={m.away} size={36} />
-                          <AppText variant="section" numberOfLines={2} style={styles.name}>
-                            {m.away.name}
-                          </AppText>
-                        </View>
-                      </Card>
-                    </Pressable>
-                  ))}
-                </View>
-              ))}
+              {activeRound !== null ? (
+                <RoundSelector
+                  current={activeRound}
+                  previous={navigation.previous}
+                  next={navigation.next}
+                  last={navigation.last}
+                  onSelect={selectRound}
+                />
+              ) : null}
+
+              {calendar.rounds
+                .filter((round) => round.number === activeRound)
+                .map((round) => (
+                  <View key={round.number} style={styles.round}>
+                    {round.matches.map((m) => (
+                      <MatchRow key={m.id} match={m} onOpen={openMatch} />
+                    ))}
+                  </View>
+                ))}
             </>
           );
         }}
@@ -132,14 +121,5 @@ export default function Calendario() {
 }
 
 const styles = StyleSheet.create({
-  round: { gap: 8 },
-  // 3-column grid: equal side columns around a fixed-width center column.
-  match: { flexDirection: 'row', alignItems: 'center', minHeight: minTouchSize + 20, paddingHorizontal: 8, paddingVertical: 10 },
-  side: { flex: 1, flexBasis: 0, minWidth: 0, alignItems: 'center', gap: 4 },
-  name: { fontSize: 15, lineHeight: 18, textAlign: 'center', alignSelf: 'stretch' },
-  center: { width: 84, alignItems: 'center', gap: 4 },
-  pill: { width: 72, alignItems: 'center', paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
-  score: { color: colors.accent, fontSize: 19, fontWeight: '700' },
-  time: { color: colors.text, fontSize: 13 },
-  status: { fontSize: 12, textAlign: 'center', alignSelf: 'stretch' },
+  round: { gap: spacing.sm },
 });
