@@ -82,15 +82,26 @@ CREATE TABLE posiciones (
 PRAGMA user_version = 1;
 `;
 
+// Version 2 adds the optional team crest URL. Existing rows keep their data and get NULL.
+const CREST_MIGRATION = `
+ALTER TABLE equipos ADD COLUMN escudo_url TEXT;
+PRAGMA user_version = 2;
+`;
+
+const LATEST_VERSION = 2;
+
 export async function migrate(db: LocalDatabase): Promise<void> {
   await db.execAsync('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
   await db.withTransactionAsync(async () => {
     const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    if (!version || version.user_version > 1) {
+    if (!version || version.user_version > LATEST_VERSION) {
       throw new Error('La versión de la base local requiere una app más reciente.');
     }
     if (version.user_version === 0) {
       await db.execAsync(INITIAL_SCHEMA);
+    }
+    if (version.user_version < 2) {
+      await db.execAsync(CREST_MIGRATION);
     }
   });
 }

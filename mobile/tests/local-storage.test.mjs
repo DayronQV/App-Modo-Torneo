@@ -80,7 +80,7 @@ test('migra una base vacía y conserva datos al volver a aplicar la migración',
   const { db, repository } = await setup(t);
   await repository.saveSnapshot(fixture());
   await createLocalStorage(db);
-  assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 1);
+  assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 2);
   assert.equal((await db.getFirstAsync('PRAGMA foreign_keys')).foreign_keys, 1);
   assert.equal((await repository.getTournament(tournamentId)).revision, 1);
 });
@@ -100,7 +100,7 @@ test('el calendario, los detalles y la tabla sobreviven al cierre y reapertura',
     assert.deepEqual(await repository.getCalendar(tournamentId), fixture().jornadas);
     assert.deepEqual(await repository.getMatch(tournamentId, matchId), fixture().jornadas[0].partidos[0]);
     assert.deepEqual(await repository.getStandings(tournamentId), fixture().tabla);
-    assert.deepEqual(await repository.getTeams(tournamentId), fixture().equipos);
+    assert.deepEqual(await repository.getTeams(tournamentId), fixture().equipos.map((team) => ({ ...team, escudo_url: null })));
     assert.equal((await repository.getTournament(tournamentId)).generado_en, fixture().generado_en);
   } finally {
     db?.connection.close();
@@ -231,9 +231,9 @@ test('el guardado toma una copia del payload y serializa escrituras concurrentes
 test('rechaza versiones futuras de la base sin alterar el esquema', async (t) => {
   const db = new SQLiteAdapter();
   t.after(() => db.connection.close());
-  db.connection.exec('PRAGMA user_version = 2');
+  db.connection.exec('PRAGMA user_version = 3');
   await assert.rejects(createLocalStorage(db), /versión/);
-  assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 2);
+  assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 3);
 });
 
 test('conserva el marcador confirmado y su versión al actualizar el snapshot', async (t) => {
@@ -280,7 +280,7 @@ test('una migración interrumpida revierte tablas y versión y puede reintentars
   assert.deepEqual(await db.getAllAsync("SELECT name FROM sqlite_master WHERE type = 'table'"), []);
   db.execAsync = execute;
   await createLocalStorage(db);
-  assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 1);
+  assert.equal((await db.getFirstAsync('PRAGMA user_version')).user_version, 2);
 });
 
 test('un fallo al guardar el catálogo conserva el catálogo y los snapshots anteriores', async (t) => {

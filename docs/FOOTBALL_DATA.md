@@ -36,7 +36,7 @@ Resumen de los [términos](https://www.football-data.org/client/register), la [p
   La app lo cumple con el componente `DataAttribution` (`mobile/src/components/`), un texto pequeño, sin enlace, al final de la lista de torneos, el calendario, la tabla y el detalle del partido. Se muestra en todos los torneos, porque la app no registra el origen de cada uno, y también en los estados de carga, error y sin conexión.
 - **Una clave por aplicación.** La clave identifica una sola aplicación y debe mantenerse confidencial. No puede guardarse en repositorios de código abierto. Por eso solo vive en `.env` y como variable de entorno.
 - **Tras cancelar la cuenta**, no se permite seguir mostrando los datos obtenidos (calendarios, resultados, tablas).
-- **Escudos y logotipos** son propiedad de sus titulares y requieren su permiso. El importador no los descarga: solo guarda nombre y código del equipo.
+- **Escudos y logotipos** son propiedad de sus titulares y requieren su permiso. El equipo decidió mostrarlos en esta demostración académica; no deben usarse con fines comerciales. Ver «Escudos de los equipos».
 - **Uso razonable.** Un uso continuamente excesivo puede provocar la cancelación del servicio. El importador es manual y hace un pedido por ejecución.
 - Sin garantía de exactitud ni de disponibilidad. Los términos no distinguen expresamente uso comercial y no comercial para el plan gratuito. Nuestro uso es una demostración académica.
 
@@ -67,13 +67,21 @@ Opciones: `--miembro CORREO` (repetible), `--incluir-demo` (añade `organizador@
 ## Qué se carga y cómo se repite sin duplicar
 
 - **Torneo.** Nombre como «Premier League 2025/2026», zona horaria `America/Guayaquil`, revisión 1.
-- **Equipos.** Nombre corto y código de tres letras del proveedor (`ARS`, `CHE`). Si faltan o se repiten, se genera un código único.
+- **Equipos.** Nombre corto y código de tres letras del proveedor (`ARS`, `CHE`). Si faltan o se repiten, se genera un código único. También guardan la URL del escudo (`escudo_url`).
 - **Jornadas y partidos.** La jornada es la `matchday` del proveedor. Todos los partidos entran como `programado`, goles nulos y `version` 1, aunque el proveedor ya los marque como terminados. Se omiten (y se informa) los partidos sin equipos definidos, sin fecha o sin jornada, por ejemplo las eliminatorias que aún no tienen rivales.
-- **Identificadores deterministas.** Cada torneo, equipo y partido usa un UUID v5 derivado de competición, temporada e id del proveedor. No hay columnas ni migraciones nuevas. El torneo de demostración (`10000000-…`) no se toca.
-- **Repetir la importación.** Los equipos y partidos existentes no se duplican. Un partido `programado` con `version` 1 solo actualiza su hora de inicio si el proveedor la cambió. Un partido con marcador confirmado (`finalizado` o `version` mayor que 1) no se modifica. Si algo cambió, sube la `revision` del torneo para que la app vuelva a descargarlo.
+- **Identificadores deterministas.** Cada torneo, equipo y partido usa un UUID v5 derivado de competición, temporada e id del proveedor. El torneo de demostración (`10000000-…`) no se toca.
+- **Repetir la importación.** Los equipos y partidos existentes no se duplican. Un partido `programado` con `version` 1 solo actualiza su hora de inicio si el proveedor la cambió. Un partido con marcador confirmado (`finalizado` o `version` mayor que 1) no se modifica. Si algo cambió (incluido un escudo nuevo o distinto), sube la `revision` del torneo para que la app vuelva a descargarlo.
 - **Seguridad de la clave.** Solo se lee de `FOOTBALL_DATA_API_KEY`. No aparece en mensajes de error ni en la salida, y el cliente rechaza las redirecciones para no enviarla a otro servidor.
+
+## Escudos de los equipos
+
+- **Solo la URL.** El importador guarda el campo `crest` del proveedor en `equipos.escudo_url`. Nunca descarga ni copia las imágenes al repositorio. Solo acepta URLs `https://` del host `crests.football-data.org`; cualquier otra se descarta (queda `NULL`). Si el proveedor deja de enviar el escudo, se conserva el que ya estaba guardado.
+- **Contrato.** El equipo del snapshot trae `escudo_url` (cadena o `null`). Es un campo aditivo y opcional.
+- **En la app.** La imagen se carga desde la CDN de football-data (PNG o SVG) y se guarda en el disco del teléfono. Al descargar un torneo la app precarga los escudos, así que después se ven sin conexión. Sin URL, mientras carga o si falla, se muestra el escudo genérico.
+- **Torneos importados antes de este cambio** no tienen escudos: hay que aplicar la migración (`alembic upgrade head`) y volver a ejecutar el importador de cada torneo. No duplica nada ni toca marcadores confirmados.
+- **Titularidad.** Los escudos son propiedad de sus clubes. El equipo decidió usarlos en esta demostración académica y no deben usarse con fines comerciales.
 
 ## Pendiente fuera de esta issue
 
 - Comprobar de punta a punta con la app: importar, descargar el torneo y registrar un marcador desde el móvil.
-- Marcadores en vivo, importación periódica y escudos siguen fuera de alcance.
+- Marcadores en vivo e importación periódica siguen fuera de alcance.

@@ -1,9 +1,11 @@
+import { Image } from 'expo-image';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { api } from '@/data/remote';
 import { useSession } from '@/features/auth';
 import { getAccountRepository } from '@/features/auth/localAccount';
 import { diagnosticLogger, useConnectivity } from '@/features/diagnostics';
+import { prefetchCrests } from './crests';
 import { notifyLocalDataChanged } from './localEvents';
 import {
   createTournamentSyncManager,
@@ -90,6 +92,9 @@ export function TournamentSyncProvider({ children }: { children: ReactNode }) {
           outcome: 'ok',
         });
         notifyLocalDataChanged();
+      },
+      onSnapshotSaved: (snapshot) => {
+        prefetchCrests(snapshot, (urls) => Image.prefetch(urls, { cachePolicy: 'disk' }));
       },
     }),
   ).current;

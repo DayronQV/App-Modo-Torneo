@@ -128,8 +128,8 @@ export async function createLocalStorage(db: LocalDatabase) {
             );
             for (const team of snapshot.equipos) {
               await db.runAsync(
-                'INSERT INTO equipos (usuario_id, torneo_id, id, nombre, codigo) VALUES (?, ?, ?, ?, ?)',
-                account, tournament.id, team.id, team.nombre, team.codigo,
+                'INSERT INTO equipos (usuario_id, torneo_id, id, nombre, codigo, escudo_url) VALUES (?, ?, ?, ?, ?, ?)',
+                account, tournament.id, team.id, team.nombre, team.codigo, team.escudo_url,
               );
             }
             for (const round of snapshot.jornadas) {
@@ -175,7 +175,7 @@ export async function createLocalStorage(db: LocalDatabase) {
 
         getTeams(tournamentId: string): Promise<Team[]> {
           return read(() => db.getAllAsync(
-            'SELECT id, nombre, codigo FROM equipos WHERE usuario_id = ? AND torneo_id = ? ORDER BY codigo',
+            'SELECT id, nombre, codigo, escudo_url FROM equipos WHERE usuario_id = ? AND torneo_id = ? ORDER BY codigo',
             account, accountIdSchema.parse(tournamentId),
           ));
         },
