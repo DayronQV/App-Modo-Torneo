@@ -1,0 +1,6 @@
+# Caddy obtains and renews the Let's Encrypt certificate for PUBLIC_HOST automatically.
+# Everything (/health and /api/v1/...) is forwarded unchanged to the API.
+{$PUBLIC_HOST} {
+	encode gzip
+	reverse_proxy api:8000
+}
