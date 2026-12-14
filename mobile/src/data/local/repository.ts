@@ -28,6 +28,24 @@ async function writeCatalogEntry(db: LocalDatabase, account: string, tournament:
   );
 }
 
+// Older Android SQLite builds cap a statement at 999 bound variables.
+const MAX_BOUND_VARIABLES = 900;
+
+type SqlValue = string | number | null;
+
+/** Inserts rows in order with as few multi-row statements as the variable limit allows. */
+async function insertRows(db: LocalDatabase, table: string, columns: string[], rows: SqlValue[][]) {
+  const rowsPerStatement = Math.max(1, Math.floor(MAX_BOUND_VARIABLES / columns.length));
+  const placeholders = `(${columns.map(() => '?').join(', ')})`;
+  for (let start = 0; start < rows.length; start += rowsPerStatement) {
+    const batch = rows.slice(start, start + rowsPerStatement);
+    await db.runAsync(
+      `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${batch.map(() => placeholders).join(', ')}`,
+      ...batch.flat(),
+    );
+  }
+}
+
 /**
  * Mantiene una sola conexión privada y serializa todas sus operaciones.
  * Esto permite transacciones con foreign_keys activo y evita intercalar lecturas
@@ -126,34 +144,29 @@ export async function createLocalStorage(db: LocalDatabase) {
               account, tournament.id, tournament.nombre, tournament.zona_horaria,
               tournament.revision, snapshot.generado_en,
             );
-            for (const team of snapshot.equipos) {
-              await db.runAsync(
-                'INSERT INTO equipos (usuario_id, torneo_id, id, nombre, codigo, escudo_url) VALUES (?, ?, ?, ?, ?, ?)',
+            // Every await is a round trip to the native SQLite thread, so rows go in multi-row
+            // batches. Parents are written before children (foreign keys are checked per statement).
+            await insertRows(db, 'equipos',
+              ['usuario_id', 'torneo_id', 'id', 'nombre', 'codigo', 'escudo_url'],
+              snapshot.equipos.map((team) => [
                 account, tournament.id, team.id, team.nombre, team.codigo, team.escudo_url,
-              );
-            }
-            for (const round of snapshot.jornadas) {
-              await db.runAsync('INSERT INTO jornadas (usuario_id, torneo_id, numero) VALUES (?, ?, ?)',
-                account, tournament.id, round.numero);
-              for (const match of round.partidos) {
-                await db.runAsync(
-                  `INSERT INTO partidos (usuario_id, torneo_id, id, jornada, equipo_local_id,
-                   equipo_visitante_id, inicio_en, actualizado_en, estado, goles_local, goles_visitante, version)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                  account, tournament.id, match.id, match.jornada, match.equipo_local_id,
-                  match.equipo_visitante_id, match.inicio_en, match.actualizado_en,
-                  match.estado, match.goles_local, match.goles_visitante, match.version,
-                );
-              }
-            }
-            for (const row of snapshot.tabla) {
-              await db.runAsync(
-                `INSERT INTO posiciones (usuario_id, torneo_id, equipo_id, posicion, pj, pg,
-                 pe, pp, gf, gc, dg, puntos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              ]));
+            await insertRows(db, 'jornadas', ['usuario_id', 'torneo_id', 'numero'],
+              snapshot.jornadas.map((round) => [account, tournament.id, round.numero]));
+            await insertRows(db, 'partidos',
+              ['usuario_id', 'torneo_id', 'id', 'jornada', 'equipo_local_id', 'equipo_visitante_id',
+                'inicio_en', 'actualizado_en', 'estado', 'goles_local', 'goles_visitante', 'version'],
+              snapshot.jornadas.flatMap((round) => round.partidos.map((match) => [
+                account, tournament.id, match.id, match.jornada, match.equipo_local_id,
+                match.equipo_visitante_id, match.inicio_en, match.actualizado_en,
+                match.estado, match.goles_local, match.goles_visitante, match.version,
+              ])));
+            await insertRows(db, 'posiciones',
+              ['usuario_id', 'torneo_id', 'equipo_id', 'posicion', 'pj', 'pg', 'pe', 'pp', 'gf', 'gc', 'dg', 'puntos'],
+              snapshot.tabla.map((row) => [
                 account, tournament.id, row.equipo_id, row.posicion, row.pj, row.pg,
                 row.pe, row.pp, row.gf, row.gc, row.dg, row.puntos,
-              );
-            }
+              ]));
             return 'saved' as const;
           });
         },

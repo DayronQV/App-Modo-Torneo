@@ -312,3 +312,48 @@ test('normaliza también los UUID del torneo, equipos y partido antes de guardar
   assert.equal((await repository.getMatch(id.toUpperCase(), gameId.toUpperCase())).id, gameId);
   assert.equal((await repository.getTeams(id))[0].id, teamId);
 });
+
+function largeFixture(revision = 1, teamCount = 20, roundCount = 38) {
+  const uuid = (kind, n) => `00000000-0000-4000-8${kind}00-${String(n).padStart(12, '0')}`;
+  const equipos = Array.from({ length: teamCount }, (_, i) => (
+    { id: uuid(1, i + 1), nombre: `Equipo ${i + 1}`, codigo: `E${i + 1}`, escudo_url: null }));
+  let next = 0;
+  const jornadas = Array.from({ length: roundCount }, (_, r) => ({
+    numero: r + 1,
+    partidos: Array.from({ length: teamCount / 2 }, (_, i) => ({
+      id: uuid(2, ++next), torneo_id: tournamentId, equipo_local_id: equipos[2 * i].id,
+      equipo_visitante_id: equipos[2 * i + 1].id, jornada: r + 1, inicio_en: '2026-12-10T21:00:00Z',
+      actualizado_en: '2026-12-10T15:00:00Z', estado: 'programado', goles_local: null, goles_visitante: null, version: 1,
+    })),
+  }));
+  const tabla = equipos.map((team, i) => (
+    { equipo_id: team.id, posicion: i + 1, pj: 0, pg: 0, pe: 0, pp: 0, gf: 0, gc: 0, dg: 0, puntos: 0 }));
+  return { ...fixture(revision), equipos, jornadas, tabla };
+}
+
+test('guarda un torneo grande con pocas sentencias y conserva todas las filas', async (t) => {
+  const { db, repository } = await setup(t);
+  const snapshot = largeFixture();
+  let statements = 0;
+  db.afterRun = () => { statements++; };
+  await repository.saveSnapshot(snapshot);
+  db.afterRun = undefined;
+  assert.ok(statements <= 20, `se esperaban pocas sentencias y hubo ${statements}`);
+  assert.deepEqual(await repository.getCalendar(tournamentId), snapshot.jornadas);
+  assert.deepEqual(await repository.getStandings(tournamentId), snapshot.tabla);
+  assert.equal((await repository.getTeams(tournamentId)).length, 20);
+  assert.deepEqual(await db.getAllAsync('PRAGMA foreign_key_check'), []);
+});
+
+test('un fallo en un lote tardío de partidos revierte todo el snapshot grande', async (t) => {
+  const { db, repository } = await setup(t);
+  await repository.saveSnapshot(largeFixture());
+  let partidoBatches = 0;
+  db.afterRun = (sql) => {
+    if (sql.includes('INSERT INTO partidos') && ++partidoBatches === 3) throw new Error('Interrupción simulada');
+  };
+  await assert.rejects(repository.saveSnapshot(largeFixture(2)), /Interrupción simulada/);
+  db.afterRun = undefined;
+  assert.equal((await repository.getTournament(tournamentId)).revision, 1);
+  assert.equal((await db.getFirstAsync('SELECT COUNT(*) AS n FROM partidos')).n, 380);
+});
