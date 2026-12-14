@@ -3,6 +3,8 @@ export {
   RefreshButton, SyncFeedbackBanner, TournamentHeader, feedbackFromCatalogSync, feedbackFromSnapshotSync,
   type SyncFeedback,
 } from './SyncControls';
+export { MatchRow } from './MatchRow';
+export { RoundSelector } from './RoundSelector';
 export { TournamentSyncProvider, useTournamentSync } from './TournamentSyncProvider';
 export { useLocalRead } from './useLocalRead';
 export {
