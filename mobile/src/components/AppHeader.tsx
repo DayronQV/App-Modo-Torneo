@@ -36,7 +36,7 @@ export function AppHeader({ title, showBack = false, backHref }: Props) {
               hitSlop={8}
               onPress={goBack}
               style={styles.back}>
-              <Ionicons name="arrow-back" size={26} color={colors.text} />
+              <Ionicons name="arrow-back" size={24} color={colors.text} />
             </Pressable>
           ) : null}
           <AppText variant="heading" accessibilityRole="header" style={styles.title}>
@@ -49,7 +49,7 @@ export function AppHeader({ title, showBack = false, backHref }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrapper: { gap: 12 },
+  wrapper: { gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   back: { width: minTouchSize, height: minTouchSize, justifyContent: 'center' },
   title: { flex: 1 },

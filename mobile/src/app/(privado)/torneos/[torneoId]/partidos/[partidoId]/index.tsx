@@ -12,8 +12,8 @@ import {
   loadMatchDetail,
   NotDownloadedState,
   ReadBoundary,
-  RefreshButton,
   SyncFeedbackBanner,
+  TournamentHeader,
   useLocalRead,
   useTournamentSync,
   type SyncFeedback,
@@ -75,38 +75,45 @@ export default function DetallePartido() {
           const { match } = detail;
           return (
             <>
-              <Card style={styles.banner}>
-                <Ionicons name="trophy-outline" size={32} color={colors.accent} />
-                <AppText variant="section" style={styles.bannerTitle}>{detail.tournamentName}</AppText>
-                <RefreshButton loading={syncing} onPress={() => void handleSync(true)} />
-              </Card>
+              <TournamentHeader
+                name={detail.tournamentName}
+                lastUpdate={detail.lastUpdate}
+                syncing={syncing}
+                onRefresh={() => void handleSync(true)}
+              />
 
-              <View style={{ gap: 6 }}>
+              <View style={{ gap: 4 }}>
                 <SectionTitle>{`Jornada ${match.round}`}</SectionTitle>
                 <View style={styles.when}>
-                  <Ionicons name="calendar-outline" size={22} color={colors.textMuted} />
+                  <Ionicons name="calendar-outline" size={20} color={colors.textMuted} />
                   <AppText variant="label">{match.kickoffWithWeekday}</AppText>
                 </View>
               </View>
 
               <Card style={styles.score}>
                 <View style={styles.team}>
-                  <TeamBadge team={match.home} size={72} />
-                  <AppText variant="section" style={styles.teamName}>{match.home.name}</AppText>
+                  <TeamBadge team={match.home} size={56} />
+                  <AppText variant="section" numberOfLines={2} style={styles.teamName}>
+                    {match.home.name}
+                  </AppText>
                 </View>
-                <View style={styles.team}>
-                  <AppText style={styles.result}>{match.scoreLabel ?? 'VS'}</AppText>
+                <View style={styles.center}>
+                  <AppText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.result}>
+                    {match.scoreLabel ?? 'VS'}
+                  </AppText>
                   <View style={styles.status}>
-                    <AppText variant="label">{match.statusLabel}</AppText>
+                    <AppText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.statusText}>
+                      {match.statusLabel}
+                    </AppText>
                   </View>
                 </View>
                 <View style={styles.team}>
-                  <TeamBadge team={match.away} size={72} />
-                  <AppText variant="section" style={styles.teamName}>{match.away.name}</AppText>
+                  <TeamBadge team={match.away} size={56} />
+                  <AppText variant="section" numberOfLines={2} style={styles.teamName}>
+                    {match.away.name}
+                  </AppText>
                 </View>
               </Card>
-
-              <AppText variant="muted" style={styles.updated}>Última actualización: {detail.lastUpdate}</AppText>
 
               {/* Organizer-only control, based on the role the server sent at login. */}
               {isOrganizer ? (
@@ -132,13 +139,12 @@ export default function DetallePartido() {
 }
 
 const styles = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  bannerTitle: { flex: 1, minWidth: 140 },
   when: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4 },
-  score: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
-  team: { flex: 1, alignItems: 'center', gap: 8 },
-  teamName: { textAlign: 'center' },
-  result: { color: colors.accent, fontFamily: fonts.displayHeavy, fontSize: fontSizes.score },
-  status: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.surfaceRaised },
-  updated: { fontStyle: 'italic' },
+  score: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
+  team: { flex: 1, flexBasis: 0, minWidth: 0, alignItems: 'center', gap: 6 },
+  teamName: { fontSize: 17, lineHeight: 20, textAlign: 'center', alignSelf: 'stretch' },
+  center: { width: 104, alignItems: 'center', gap: 6 },
+  result: { color: colors.accent, fontFamily: fonts.displayHeavy, fontSize: fontSizes.score, alignSelf: 'stretch', textAlign: 'center' },
+  status: { maxWidth: '100%', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.surfaceRaised },
+  statusText: { color: colors.textMuted, fontSize: 13 },
 });

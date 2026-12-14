@@ -20,7 +20,7 @@ export function PrimaryButton({ label, onPress, icon, disabled = false }: Props)
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.button, (pressed || disabled) && styles.dimmed]}>
-      {icon ? <Ionicons name={icon} size={22} color={colors.onAccent} /> : null}
+      {icon ? <Ionicons name={icon} size={20} color={colors.onAccent} /> : null}
       <AppText style={styles.label}>{label}</AppText>
     </Pressable>
   );
@@ -31,8 +31,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    minHeight: minTouchSize + 8,
+    gap: 8,
+    minHeight: minTouchSize + 4,
     borderRadius: radii.md,
     backgroundColor: colors.accent,
   },
@@ -40,7 +40,7 @@ const styles = StyleSheet.create({
   label: {
     color: colors.onAccent,
     fontFamily: fonts.displayHeavy,
-    fontSize: 22,
+    fontSize: 19,
     textTransform: 'uppercase',
   },
 });

@@ -27,6 +27,9 @@ import {
 } from '@/features/torneos';
 import { colors, fonts, minTouchSize, radii, spacing } from '@/theme';
 
+/** Height of the +/- control; the separator uses it to stay vertically centered. */
+const STEPPER_HEIGHT = minTouchSize + 4;
+
 function Stepper({
   label,
   value,
@@ -170,18 +173,20 @@ function ResultForm({
 
       <View style={styles.teams}>
         <View style={styles.teamCol}>
-          <TeamBadge team={match.home} size={88} />
-          <AppText variant="heading">{match.home.name}</AppText>
+          <TeamBadge team={match.home} size={72} />
+          <AppText variant="section" numberOfLines={2} style={styles.teamName}>{match.home.name}</AppText>
         </View>
         <View style={styles.teamCol}>
-          <TeamBadge team={match.away} size={88} />
-          <AppText variant="heading">{match.away.name}</AppText>
+          <TeamBadge team={match.away} size={72} />
+          <AppText variant="section" numberOfLines={2} style={styles.teamName}>{match.away.name}</AppText>
         </View>
       </View>
 
       <View style={styles.steppers}>
         <Stepper label={match.home.name} value={home} onChange={setHome} disabled={locked} error={fieldErrors.home} />
-        <AppText variant="heading">–</AppText>
+        <View style={styles.separator}>
+          <AppText style={styles.separatorText}>–</AppText>
+        </View>
         <Stepper label={match.away.name} value={away} onChange={setAway} disabled={locked} error={fieldErrors.away} />
       </View>
 
@@ -253,16 +258,20 @@ export default function RegistrarResultado() {
 }
 
 const styles = StyleSheet.create({
-  teams: { flexDirection: 'row', justifyContent: 'space-around' },
-  teamCol: { alignItems: 'center', gap: 8 },
-  steppers: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-  stepperCol: { gap: 4, alignItems: 'center' },
+  // Each team gets its own half; the separator sits between the steppers, centered on their height.
+  teams: { flexDirection: 'row', gap: spacing.sm },
+  teamCol: { flex: 1, flexBasis: 0, minWidth: 0, alignItems: 'center', gap: 6 },
+  teamName: { alignSelf: 'stretch', textAlign: 'center', lineHeight: 22 },
+  steppers: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  separator: { width: 20, height: STEPPER_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  separatorText: { color: colors.text, fontFamily: fonts.displayHeavy, fontSize: 24, includeFontPadding: false },
+  stepperCol: { flex: 1, flexBasis: 0, minWidth: 0, gap: 4, alignItems: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   stepperError: { borderColor: colors.errorBorder },
   dimmed: { opacity: 0.6 },
-  stepButton: { width: minTouchSize, height: minTouchSize + 8, alignItems: 'center', justifyContent: 'center' },
-  value: { minWidth: 40, textAlign: 'center', color: colors.text, fontFamily: fonts.displayHeavy, fontSize: 40 },
-  fieldError: { color: colors.errorText, fontSize: 13, maxWidth: 140, textAlign: 'center' },
+  stepButton: { width: minTouchSize, height: STEPPER_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  value: { minWidth: 36, textAlign: 'center', color: colors.text, fontFamily: fonts.displayHeavy, fontSize: 34 },
+  fieldError: { color: colors.errorText, fontSize: 12, maxWidth: 140, textAlign: 'center' },
   hint: { textAlign: 'center', fontStyle: 'italic' },
   progress: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   outcome: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, borderRadius: radii.sm, borderWidth: 1 },
