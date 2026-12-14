@@ -172,6 +172,8 @@ docker compose exec api python -m app.seed_demo
 
 El detalle de equipos, jornadas, IDs y verificación por API está documentado en [docs/TORNEO_DEMO.md](docs/TORNEO_DEMO.md).
 
+Para importar equipos y calendarios de competiciones reales (Premier League, LaLiga, Champions League y otras del plan gratuito de football-data.org), usa `python -m app.import_football_data`. La clave se guarda solo en `.env`. Los pasos, la cobertura y las condiciones de uso están en [docs/FOOTBALL_DATA.md](docs/FOOTBALL_DATA.md).
+
 Las credenciales de PostgreSQL se configuran mediante las variables de `.env.example`. Los tokens se generan aleatoriamente y este mecanismo funciona sin clave JWT. El usuario debe pertenecer al torneo mediante `torneo_miembros` para consultar sus datos. La carga del torneo y sus miembros corresponde a la issue #15.
 
 Las consultas comprueban la pertenencia mediante `ensure_tournament_member` desde `app.auth`, dentro de la misma transacción que lee los datos. El registro de marcadores utiliza `require_tournament_organizer` y vuelve a comprobar y bloquear rol y pertenencia con `ensure_tournament_organizer` dentro de la transacción de escritura. Los controles devuelven 404 para un torneo ajeno y 403 para un participante que intenta escribir. La validación de sesión diferencia token inválido o revocado de sesión expirada.

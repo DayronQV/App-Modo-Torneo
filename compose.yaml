@@ -23,6 +23,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?Copia .env.example a .env}
       POSTGRES_USER: ${POSTGRES_USER:?Copia .env.example a .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD en .env}
+      # Solo la usa el comando de importación (app.import_football_data). Es opcional.
+      FOOTBALL_DATA_API_KEY: ${FOOTBALL_DATA_API_KEY:-}
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:
