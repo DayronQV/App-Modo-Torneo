@@ -23,6 +23,8 @@ export type SyncManagerDeps = {
   getRepository(userId: string): Promise<SyncRepository>;
   onSessionInvalid?(error: unknown): Promise<void>;
   onDataChanged?(): void;
+  /** Called after a snapshot was stored; use it for best-effort work such as warming the crest cache. */
+  onSnapshotSaved?(snapshot: Snapshot): void;
 };
 
 export type SnapshotSyncResult =
@@ -164,6 +166,11 @@ export function createTournamentSyncManager(deps: SyncManagerDeps) {
         if (!isCurrent(expectedEpoch, userId)) return { status: 'cancelled' };
         if (outcome === 'saved') {
           deps.onDataChanged?.();
+          try {
+            deps.onSnapshotSaved?.(snapshot);
+          } catch {
+            // Best-effort hook: it must never turn a stored snapshot into a failed sync.
+          }
         }
         return {
           status: 'ok',

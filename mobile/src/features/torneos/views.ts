@@ -10,7 +10,7 @@ const UNKNOWN_TEAM = 'Equipo por definir';
 export const MATCH_STATUS_LABELS = { programado: 'Programado', finalizado: 'Finalizado' } as const;
 export type MatchStatus = keyof typeof MATCH_STATUS_LABELS;
 
-export type TeamView = { id: string; name: string; code: string; color: string };
+export type TeamView = { id: string; name: string; code: string; color: string; crestUrl: string | null };
 
 export function teamColor(teamId: string): string {
   let hash = 0;
@@ -20,7 +20,8 @@ export function teamColor(teamId: string): string {
 
 function toTeamView(id: string, teams: Map<string, Team>): TeamView {
   const team = teams.get(id);
-  return { id, name: team?.nombre ?? UNKNOWN_TEAM, code: team?.codigo ?? '', color: teamColor(id) };
+  return { id, name: team?.nombre ?? UNKNOWN_TEAM, code: team?.codigo ?? '', color: teamColor(id),
+    crestUrl: team?.escudo_url ?? null };
 }
 
 export type MatchView = {

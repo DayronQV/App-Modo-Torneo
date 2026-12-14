@@ -16,6 +16,8 @@ const teamSchema = z.object({
   id: accountIdSchema,
   nombre: z.string(),
   codigo: z.string().regex(/^[A-Z0-9]+$/),
+  // Optional and nullable: older servers omit it. Anything that is not an https URL is treated as no crest.
+  escudo_url: z.string().nullish().transform((value) => (value && /^https:\/\//.test(value) ? value : null)),
 });
 export const matchSchema = z.object({
   id: accountIdSchema,
