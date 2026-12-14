@@ -203,11 +203,25 @@ export async function createLocalStorage(db: LocalDatabase) {
               `SELECT ${matchColumns} FROM partidos WHERE usuario_id = ? AND torneo_id = ?
                ORDER BY jornada, julianday(inicio_en), id`, account, id,
             );
-            return rounds.map((round) => ({
-              numero: round.numero,
-              partidos: matches.filter((match) => match.jornada === round.numero),
-            }));
+            // Matches arrive ordered by round, so one pass groups them without re-filtering per round.
+            const byRound = new Map<number, Match[]>();
+            for (const match of matches) {
+              const group = byRound.get(match.jornada);
+              if (group) group.push(match);
+              else byRound.set(match.jornada, [match]);
+            }
+            return rounds.map((round) => ({ numero: round.numero, partidos: byRound.get(round.numero) ?? [] }));
           });
+        },
+
+        /** Earliest scheduled match; ties keep the calendar order (round, then id), like findNextMatch. */
+        getNextMatch(tournamentId: string): Promise<Match | null> {
+          return read(() => db.getFirstAsync(
+            `SELECT ${matchColumns} FROM partidos
+             WHERE usuario_id = ? AND torneo_id = ? AND estado = 'programado'
+             ORDER BY julianday(inicio_en), jornada, id LIMIT 1`,
+            account, accountIdSchema.parse(tournamentId),
+          ));
         },
 
         getMatch(tournamentId: string, matchId: string): Promise<Match | null> {

@@ -56,6 +56,9 @@ function fakeRepository({ downloaded = true, calls = [] } = {}) {
     async getTournament(id) { return downloaded && id === T1 ? tournament : null; },
     async getTeams() { return teams; },
     async getCalendar() { return rounds; },
+    async getNextMatch() {
+      return findNextMatch(rounds);
+    },
     async getMatch(_t, id) { return rounds.flatMap((r) => r.partidos).find((m) => m.id === id) ?? null; },
     async getStandings() { return standings; },
   };

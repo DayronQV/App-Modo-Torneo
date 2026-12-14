@@ -107,8 +107,8 @@ export async function loadDefaultTournamentId(repository: ReadRepository): Promi
 export async function loadHome(repository: ReadRepository): Promise<HomeView> {
   const { items, featured } = await listItems(repository);
   if (!featured) return { tournaments: items, featured: null };
-  const [rounds, teams] = await Promise.all([repository.getCalendar(featured.id), repository.getTeams(featured.id)]);
-  const next = findNextMatch(rounds);
+  // Only the next match is needed here, so the full calendar is not loaded.
+  const [next, teams] = await Promise.all([repository.getNextMatch(featured.id), repository.getTeams(featured.id)]);
   return { tournaments: items, featured: { tournament: featured, next: next ? toMatchView(next, teamMap(teams)) : null } };
 }
 

@@ -4,7 +4,7 @@ export type ReadResult<T> = { kind: 'ok'; value: T } | { kind: 'stale' } | { kin
 
 export type ReadRepository = Pick<
   AccountRepository,
-  'listTournaments' | 'getTournament' | 'getTeams' | 'getCalendar' | 'getMatch' | 'getStandings'
+  'listTournaments' | 'getTournament' | 'getTeams' | 'getCalendar' | 'getNextMatch' | 'getMatch' | 'getStandings'
 >;
 
 /**

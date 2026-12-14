@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { createLocalStorage, StaleAccountError } from '../src/data/local/repository.ts';
+import { findNextMatch } from '../src/features/torneos/views.ts';
 
 const accountA = '00000000-0000-4000-8000-000000000001';
 const accountB = '00000000-0000-4000-8000-000000000002';
@@ -356,4 +357,26 @@ test('un fallo en un lote tardío de partidos revierte todo el snapshot grande',
   db.afterRun = undefined;
   assert.equal((await repository.getTournament(tournamentId)).revision, 1);
   assert.equal((await db.getFirstAsync('SELECT COUNT(*) AS n FROM partidos')).n, 380);
+});
+
+test('getNextMatch coincide con findNextMatch sobre el calendario completo', async (t) => {
+  const { repository } = await setup(t);
+  const snapshot = largeFixture();
+  const all = snapshot.jornadas.flatMap((round) => round.partidos);
+  // Mixed offsets, a tie across rounds, and finished matches that must be skipped.
+  all[0].estado = 'finalizado'; all[0].goles_local = 1; all[0].goles_visitante = 0;
+  all[11].inicio_en = '2026-12-09T20:30:00+00:00';
+  all[25].inicio_en = '2026-12-09T20:30:00Z';
+  all[3].inicio_en = '2026-12-09T20:00:00Z';
+  all[3].estado = 'finalizado'; all[3].goles_local = 2; all[3].goles_visitante = 2;
+  await repository.saveSnapshot(snapshot);
+  const expected = findNextMatch(await repository.getCalendar(tournamentId));
+  assert.equal(expected.id, all[11].id);
+  assert.deepEqual(await repository.getNextMatch(tournamentId), expected);
+
+  for (const match of all) {
+    match.estado = 'finalizado'; match.goles_local = 0; match.goles_visitante = 0;
+  }
+  await repository.saveSnapshot({ ...snapshot, torneo: { ...snapshot.torneo, revision: 2 } });
+  assert.equal(await repository.getNextMatch(tournamentId), null);
 });
