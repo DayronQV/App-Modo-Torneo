@@ -9,3 +9,7 @@ export {
   loadCalendar, loadDefaultTournamentId, loadHome, loadMatchDetail, loadStandings,
   type MatchView, type TeamView,
 } from './views';
+export {
+  MAX_GOALS, MIN_GOALS, clampGoals, createResultSubmitter, describeOutcome, validateScore,
+  type OutcomeMessage, type ScoreFieldErrors, type SubmitInput, type SubmitOutcome,
+} from './resultSubmission';
