@@ -1,6 +1,6 @@
 export { EmptyState, LoadingState, NotDownloadedState, ReadBoundary } from './ReadStates';
 export {
-  RefreshButton, SyncFeedbackBanner, feedbackFromCatalogSync, feedbackFromSnapshotSync,
+  RefreshButton, SyncFeedbackBanner, TournamentHeader, feedbackFromCatalogSync, feedbackFromSnapshotSync,
   type SyncFeedback,
 } from './SyncControls';
 export { TournamentSyncProvider, useTournamentSync } from './TournamentSyncProvider';

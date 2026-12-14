@@ -16,6 +16,6 @@ export function SectionTitle({ children }: { children: string }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  slash: { color: colors.accent, fontFamily: fonts.displayHeavy, fontSize: 28 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  slash: { color: colors.accent, fontFamily: fonts.displayHeavy, fontSize: 24 },
 });

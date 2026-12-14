@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components';
+import { AppText, Card } from '@/components';
 import { classifyApiError } from '@/features/diagnostics';
 import { colors, minTouchSize, radii, spacing } from '@/theme';
 import type { CatalogSyncResult, SnapshotSyncResult } from './syncManager';
@@ -69,10 +69,13 @@ export function RefreshButton({
   loading,
   onPress,
   label = 'Actualizar',
+  compact = false,
 }: {
   loading: boolean;
   onPress: () => void;
   label?: string;
+  /** Icon-only variant that keeps the full touch target and accessibility label. */
+  compact?: boolean;
 }) {
   return (
     <Pressable
@@ -81,14 +84,42 @@ export function RefreshButton({
       accessibilityState={{ disabled: loading, busy: loading }}
       disabled={loading}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, (pressed || loading) && styles.dimmed]}>
+      style={({ pressed }) => [styles.button, compact && styles.buttonCompact, (pressed || loading) && styles.dimmed]}>
       {loading ? (
         <ActivityIndicator size="small" color={colors.accent} />
       ) : (
         <Ionicons name="refresh-outline" size={20} color={colors.accent} />
       )}
-      <AppText style={styles.buttonText}>{loading ? 'Actualizando…' : label}</AppText>
+      {compact ? null : <AppText style={styles.buttonText}>{loading ? 'Actualizando…' : label}</AppText>}
     </Pressable>
+  );
+}
+
+/** Compact tournament header: name and refresh on one line, last update always visible below. */
+export function TournamentHeader({
+  name,
+  lastUpdate,
+  syncing,
+  onRefresh,
+}: {
+  name: string;
+  lastUpdate: string;
+  syncing: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <Card style={styles.header}>
+      <View style={styles.headerLine}>
+        <Ionicons name="trophy-outline" size={24} color={colors.accent} />
+        <AppText variant="section" numberOfLines={2} style={styles.headerName}>
+          {name}
+        </AppText>
+        <RefreshButton compact loading={syncing} onPress={onRefresh} />
+      </View>
+      <AppText variant="muted" style={styles.headerStamp}>
+        Última actualización: {lastUpdate}
+      </AppText>
+    </Card>
   );
 }
 
@@ -130,8 +161,13 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
     backgroundColor: colors.surface,
   },
+  buttonCompact: { width: minTouchSize, paddingHorizontal: 0 },
+  header: { gap: 2, paddingVertical: spacing.sm },
+  headerLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  headerName: { flex: 1 },
+  headerStamp: { fontStyle: 'italic' },
   dimmed: { opacity: 0.6 },
-  buttonText: { color: colors.accent, fontSize: 15, fontWeight: '600' },
+  buttonText: { color: colors.accent, fontSize: 14, fontWeight: '600' },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -149,8 +185,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warningBackground,
   },
   bannerBody: { flex: 1, gap: 2 },
-  bannerTitle: { fontSize: 15, fontWeight: '700' },
-  bannerText: { fontSize: 14 },
+  bannerTitle: { fontSize: 14, fontWeight: '700' },
+  bannerText: { fontSize: 13 },
   bannerTextOk: { color: colors.text },
   bannerTextError: { color: colors.warningText },
 });

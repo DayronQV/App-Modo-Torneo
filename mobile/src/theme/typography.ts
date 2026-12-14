@@ -18,11 +18,11 @@ export const fonts = {
 } as const;
 
 export const fontSizes = {
-  body: 16,
-  small: 14,
-  label: 15,
-  title: 32,
-  heading: 26,
-  section: 22,
-  score: 56,
+  body: 15,
+  small: 13,
+  label: 14,
+  title: 28,
+  heading: 23,
+  section: 19,
+  score: 46,
 } as const;

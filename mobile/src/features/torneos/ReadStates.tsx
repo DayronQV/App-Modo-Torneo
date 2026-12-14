@@ -106,8 +106,8 @@ export function ReadBoundary<T>({
 }
 
 const styles = StyleSheet.create({
-  loading: { paddingVertical: 48, alignItems: 'center' },
-  card: { alignItems: 'center', gap: 12 },
+  loading: { paddingVertical: 40, alignItems: 'center' },
+  card: { alignItems: 'center', gap: 10 },
   centered: { textAlign: 'center' },
   error: { color: colors.warningText },
 });
