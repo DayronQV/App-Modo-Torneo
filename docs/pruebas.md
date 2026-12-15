@@ -221,3 +221,36 @@ Además de las pruebas en el teléfono físico, las suites automatizadas de `mob
 
 ![P10 — Recuperación verificada en Diagnóstico tras restablecer FastAPI](evidencias/p10-recuperacion-diagnostico.jpg)
 ![P10 — Calendario sincronizado nuevamente tras recuperar el servidor](evidencias/p10-recuperacion-calendario.jpg)
+
+---
+
+## Revisión complementaria de v1.0.2
+
+La versión seleccionada para la entrega pasa a ser **v1.0.2** (`versionCode: 3`), con el nuevo icono MT y el ajuste de distribución del login. Las pruebas P01–P10, RF12 y 409 documentadas arriba se realizaron con **v1.0.1**: sus resultados, fechas, checksum y capturas se conservan sin atribuirlos a la APK nueva.
+
+### Verificaciones técnicas completadas
+
+| Comprobación | Resultado |
+| --- | --- |
+| [Compilación y suites automáticas](https://github.com/DayronQV/App-Modo-Torneo/actions/runs/49441734476) | Aprobadas en GitHub Actions. |
+| Versión y código fuente | `1.0.2`, `versionCode: 3`; commit `59e269cc8d200513985b2c8a5ccc5dbdbfa7d9b9`. |
+| Firma | Verificada por `apksigner` en el workflow. |
+| Integridad | SHA-256 del artefacto descargado coincidente con el publicado: `e62e5d5e86751d5b52678637dd3ba6eef8bdb5b76b46b3da686e41dc1be1aff6`. |
+| Icono empaquetado | Recurso MT extraído de la APK e inspeccionado; no constituye todavía una prueba de visualización en el lanzador del teléfono. |
+| [Descarga pública de v1.0.2](https://github.com/DayronQV/App-Modo-Torneo/releases/download/v1.0.2/modo-torneo-v1.0.2.apk) | Comprobada mediante HTTP 200 sin autenticación. |
+
+### Revisión en Android físico — pendiente
+
+La release permanece publicada como *prerelease*. No se ha registrado todavía el resultado de estas comprobaciones en el teléfono. Para completarlas, anota fecha, dispositivo, versión de Android, resultado real y evidencias de cada caso.
+
+Antes de instalar esta APK, desinstala v1.0.1 porque tiene otra firma. Eso borra su sesión y copia local; inicia sesión con conexión y descarga de nuevo el torneo antes de probar el modo avión.
+
+| Caso | Procedimiento y resultado esperado | Estado |
+| --- | --- | --- |
+| V02-01 — Instalación e icono | Instalar v1.0.2 y abrirla sin Expo Go. El lanzador debe mostrar el trofeo MT verde sobre fondo oscuro. | Pendiente. |
+| V02-02 — Login sin teclado | Abrir el login con el teclado cerrado. La imagen y el formulario deben distribuirse según la altura disponible, sin recortes ni contenido inaccesible. | Pendiente. |
+| V02-03 — Login con teclado | Enfocar correo y contraseña. La imagen debe reducirse y seguir visible; los campos, sus errores y el botón deben poder alcanzarse, desplazando el contenido si hace falta. Cerrar el teclado y comprobar que se recupera la distribución inicial. | Pendiente. |
+| V02-04 — Autenticación y descarga | Iniciar sesión con una cuenta válida, descargar un torneo y consultar calendario, detalle y tabla. | Pendiente. |
+| V02-05 — Reapertura offline | Sin pulsar «Cerrar sesión», cerrar completamente la app, activar modo avión y reabrirla con permiso offline vigente. Debe conservar la consulta de los datos descargados y su fecha. | Pendiente. |
+
+No se sustituyen las evidencias de v1.0.1 por estas verificaciones técnicas. Los casos anteriores solo se marcarán aprobados cuando se realicen y se incorporen sus resultados reales.

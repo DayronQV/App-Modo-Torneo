@@ -39,8 +39,8 @@ Las dependencias de Node se reproducen con `mobile/package-lock.json`. Las versi
 
 ### Instalar y utilizar la APK de entrega
 
-1. En un teléfono Android, descarga [Modo Torneo v1.0.1](https://github.com/DayronQV/App-Modo-Torneo/releases/download/v1.0.1/modo-torneo-v1.0.1.apk).
-2. Abre el archivo y, si Android lo solicita, permite a ese navegador o gestor de archivos instalar aplicaciones. Si una versión anterior tiene otra firma, será necesario desinstalarla primero; al hacerlo se eliminan sus datos locales.
+1. En un teléfono Android, descarga [Modo Torneo v1.0.2](https://github.com/DayronQV/App-Modo-Torneo/releases/download/v1.0.2/modo-torneo-v1.0.2.apk).
+2. Abre el archivo y, si Android lo solicita, permite a ese navegador o gestor de archivos instalar aplicaciones. Esta compilación tiene una firma nueva: para pasar desde v1.0.1 es necesario desinstalar la anterior. Se eliminan su sesión y sus datos locales, pero no los datos del servidor.
 3. Abre **Modo Torneo**. La APK incluye la interfaz y no necesita Expo Go, Node.js, Docker ni una computadora encendida.
 4. Con Internet, inicia sesión con una cuenta facilitada por el equipo. Las cuentas de demostración son `organizador@modotorneo.ec` y `participante@modotorneo.ec`; sus contraseñas se comparten por un canal privado, fuera de Git. No hay registro público desde la APK.
 5. Descarga un torneo desde la pantalla de torneos. Después puedes cerrar completamente la aplicación y volver a abrirla en modo avión para consultar la copia guardada, mientras siga vigente el acceso offline. **Cerrar la aplicación no equivale a pulsar «Cerrar sesión».**
@@ -93,7 +93,7 @@ El proceso principal está en [`.github/workflows/build-android-apk.yml`](.githu
 
 El workflow instala las dependencias, comprueba tipos y pruebas, ejecuta Expo Prebuild, compila y firma la APK en modo release y verifica la firma con `apksigner`. La publicación en Releases es una opción separada del workflow. Las nuevas entregas deben usar su propia versión y `versionCode`, y conservar la clave de firma si se quiere actualizar una instalación existente sin desinstalarla.
 
-La versión publicada y probada es **1.0.1** (`versionCode: 2`), paquete `ec.edu.upse.modotorneo`. Los cambios locales o de otras ramas no están incluidos automáticamente en esa APK: requieren una nueva compilación y publicación.
+La APK seleccionada para la entrega es **1.0.2** (`versionCode: 3`), paquete `ec.edu.upse.modotorneo`, e incluye el icono MT y el ajuste del login al abrir el teclado. Está publicada como versión de prueba (*prerelease*); su compilación, pruebas automáticas, firma y checksum fueron verificados. La comprobación visual en Android físico sigue pendiente y se registra por separado de las evidencias funcionales de v1.0.1.
 
 La [guía de compilación](docs/COMPILACION_APK.md) detalla GitHub Actions, la alternativa con EAS Build y la compilación local. Esta última requiere además JDK 21 y Android SDK. Las claves de firma y sus contraseñas se configuran mediante secretos; no se guardan en Git.
 
@@ -170,7 +170,7 @@ La ejecución funcional de **v1.0.1** está registrada el **14 de diciembre de 2
 | P10: recuperación del servidor sin reinstalar | Aprobado. |
 | Complementarias: cierre de sesión offline y aislamiento entre cuentas (RF12), y conflicto de versión 409 | Aprobado. |
 
-[Procedimientos, resultados y evidencias](docs/pruebas.md) identifica versión, dispositivo y capturas de cada caso. Estos resultados corresponden a la APK publicada: si se genera otra versión, deben comprobarse nuevamente los flujos afectados.
+[Procedimientos, resultados y evidencias](docs/pruebas.md) identifica versión, dispositivo y capturas de cada caso. Los resultados de la tabla corresponden exclusivamente a **v1.0.1**. La APK **v1.0.2** pasó las verificaciones automáticas de [su compilación](https://github.com/DayronQV/App-Modo-Torneo/actions/runs/49441734476); la revisión en el teléfono del icono, el login y los flujos afectados está marcada como pendiente en el mismo documento. No se atribuyen las capturas anteriores a la versión nueva.
 
 Las verificaciones automatizadas pueden reproducirse desde `mobile/` con `npm run typecheck` y los scripts `test:local`, `test:remote`, `test:auth`, `test:torneos`, `test:sync`, `test:results`, `test:crests` y `test:diagnostics`. Para las pruebas del backend, desde la raíz y contra una base de pruebas:
 
@@ -196,11 +196,11 @@ Las pruebas del backend crean registros temporales en PostgreSQL y los eliminan 
 
 ## 13. Enlace de descarga de la APK
 
-- **[Descargar directamente Modo Torneo v1.0.1 para Android](https://github.com/DayronQV/App-Modo-Torneo/releases/download/v1.0.1/modo-torneo-v1.0.1.apk)**.
-- [Notas de la versión y archivo SHA-256](https://github.com/DayronQV/App-Modo-Torneo/releases/tag/v1.0.1).
-- [Última release publicada](https://github.com/DayronQV/App-Modo-Torneo/releases/latest).
+- **[Descargar directamente Modo Torneo v1.0.2 para Android](https://github.com/DayronQV/App-Modo-Torneo/releases/download/v1.0.2/modo-torneo-v1.0.2.apk)**.
+- [Notas de v1.0.2 y archivo SHA-256](https://github.com/DayronQV/App-Modo-Torneo/releases/tag/v1.0.2).
+- [Historial de versiones](https://github.com/DayronQV/App-Modo-Torneo/releases).
 
-El repositorio y la release son públicos. La APK se descarga desde GitHub Releases; el frontend está incluido en el archivo y FastAPI/PostgreSQL están alojados por separado para las funciones online.
+El repositorio y la release son públicos. La v1.0.2 figura como *prerelease*, por lo que se utiliza su enlace directo en lugar de `/releases/latest`, que puede seguir apuntando a v1.0.1. La APK incluye el frontend; FastAPI/PostgreSQL están alojados por separado para las funciones online.
 
 ## 14. Video de demostración
 
