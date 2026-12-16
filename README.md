@@ -204,9 +204,9 @@ El repositorio y la release son públicos. La v1.0.2 figura como *prerelease*, p
 
 ## 14. Video de demostración
 
-**Pendiente de grabación y publicación (issue #20).** Todavía no hay un enlace público al video; este punto y la issue #21 no se consideran completos hasta incorporarlo.
+[Ver el video de demostración y defensa de Modo Torneo](https://drive.google.com/file/d/1loES2JmsqCfyGHLkU4j6N1QfbNBZOFw0/view?usp=drive_link).
 
-La defensa debe durar entre **5 y 8 minutos**, incluir a los tres integrantes y mostrar la app funcionando: instalación autónoma, información real, persistencia, modo avión, cierre y reapertura offline, recuperación y caída del backend con Internet activo. Debe poder reproducirse sin solicitar permisos de acceso.
+El mismo enlace está incluido en el PDF de entrega. La página del video es accesible sin iniciar sesión. Para completar la verificación de la issue #20, se debe comprobar su reproducción, la duración de **5 a 8 minutos**, la participación de los tres integrantes y las demostraciones exigidas: instalación autónoma, información real, persistencia, modo avión, cierre y reapertura offline, recuperación y caída del backend con Internet activo.
 
 ## Estructura y documentación del repositorio
 
