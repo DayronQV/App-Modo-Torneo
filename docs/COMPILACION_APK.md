@@ -16,7 +16,7 @@ Esta guía documenta cómo generar y reproducir la APK autónoma y firmada de **
 - [Compilación verificada en GitHub Actions](https://github.com/DayronQV/App-Modo-Torneo/actions/runs/49441734476), desde el commit `59e269cc8d200513985b2c8a5ccc5dbdbfa7d9b9` y el tag `v1.0.2`.
 - **SHA-256:** `e62e5d5e86751d5b52678637dd3ba6eef8bdb5b76b46b3da686e41dc1be1aff6`.
 
-Incluye el icono MT y el login que reduce la foto del estadio al abrir el teclado. Está publicada como *prerelease*, con pruebas automáticas y firma verificadas; falta registrar la revisión en Android físico. Las pruebas funcionales anteriores siguen identificadas como v1.0.1 en [docs/pruebas.md](pruebas.md).
+Incluye el icono MT y el login que reduce la foto del estadio al abrir el teclado. Está publicada como *prerelease*, con pruebas automáticas y firma verificadas. La revisión complementaria en Android físico está aprobada según la confirmación de Dayron registrada el 16 de diciembre de 2026 en [docs/pruebas.md](pruebas.md). Las pruebas funcionales y capturas anteriores siguen identificadas como v1.0.1.
 
 ## Opción 1: Compilación reproducible con GitHub Actions (recomendada)
 

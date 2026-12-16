@@ -93,7 +93,7 @@ El proceso principal está en [`.github/workflows/build-android-apk.yml`](.githu
 
 El workflow instala las dependencias, comprueba tipos y pruebas, ejecuta Expo Prebuild, compila y firma la APK en modo release y verifica la firma con `apksigner`. La publicación en Releases es una opción separada del workflow. Las nuevas entregas deben usar su propia versión y `versionCode`, y conservar la clave de firma si se quiere actualizar una instalación existente sin desinstalarla.
 
-La APK seleccionada para la entrega es **1.0.2** (`versionCode: 3`), paquete `ec.edu.upse.modotorneo`, e incluye el icono MT y el ajuste del login al abrir el teclado. Está publicada como versión de prueba (*prerelease*); su compilación, pruebas automáticas, firma y checksum fueron verificados. La comprobación visual en Android físico sigue pendiente y se registra por separado de las evidencias funcionales de v1.0.1.
+La APK seleccionada para la entrega es **1.0.2** (`versionCode: 3`), paquete `ec.edu.upse.modotorneo`, e incluye el icono MT y el ajuste del login al abrir el teclado. Está publicada como versión de prueba (*prerelease*); su compilación, pruebas automáticas, firma y checksum fueron verificados. La revisión complementaria en Android físico fue aprobada según la confirmación de Dayron registrada el 16 de diciembre de 2026 y se documenta por separado de las evidencias funcionales de v1.0.1.
 
 La [guía de compilación](docs/COMPILACION_APK.md) detalla GitHub Actions, la alternativa con EAS Build y la compilación local. Esta última requiere además JDK 21 y Android SDK. Las claves de firma y sus contraseñas se configuran mediante secretos; no se guardan en Git.
 
@@ -170,7 +170,7 @@ La ejecución funcional de **v1.0.1** está registrada el **14 de diciembre de 2
 | P10: recuperación del servidor sin reinstalar | Aprobado. |
 | Complementarias: cierre de sesión offline y aislamiento entre cuentas (RF12), y conflicto de versión 409 | Aprobado. |
 
-[Procedimientos, resultados y evidencias](docs/pruebas.md) identifica versión, dispositivo y capturas de cada caso. Los resultados de la tabla corresponden exclusivamente a **v1.0.1**. La APK **v1.0.2** pasó las verificaciones automáticas de [su compilación](https://github.com/DayronQV/App-Modo-Torneo/actions/runs/49441734476); la revisión en el teléfono del icono, el login y los flujos afectados está marcada como pendiente en el mismo documento. No se atribuyen las capturas anteriores a la versión nueva.
+[Procedimientos, resultados y evidencias](docs/pruebas.md) identifica versión, dispositivo y capturas de cada caso. Los resultados de la tabla corresponden exclusivamente a **v1.0.1**. La APK **v1.0.2** pasó las verificaciones automáticas de [su compilación](https://github.com/DayronQV/App-Modo-Torneo/actions/runs/49441734476). Dayron confirmó la aprobación de las cinco comprobaciones complementarias en el teléfono: instalación e icono, login sin teclado, login con teclado, autenticación y descarga, y reapertura offline. No se atribuyen las capturas anteriores a la versión nueva.
 
 Las verificaciones automatizadas pueden reproducirse desde `mobile/` con `npm run typecheck` y los scripts `test:local`, `test:remote`, `test:auth`, `test:torneos`, `test:sync`, `test:results`, `test:crests` y `test:diagnostics`. Para las pruebas del backend, desde la raíz y contra una base de pruebas:
 

@@ -236,21 +236,21 @@ La versión seleccionada para la entrega pasa a ser **v1.0.2** (`versionCode: 3`
 | Versión y código fuente | `1.0.2`, `versionCode: 3`; commit `59e269cc8d200513985b2c8a5ccc5dbdbfa7d9b9`. |
 | Firma | Verificada por `apksigner` en el workflow. |
 | Integridad | SHA-256 del artefacto descargado coincidente con el publicado: `e62e5d5e86751d5b52678637dd3ba6eef8bdb5b76b46b3da686e41dc1be1aff6`. |
-| Icono empaquetado | Recurso MT extraído de la APK e inspeccionado; no constituye todavía una prueba de visualización en el lanzador del teléfono. |
+| Icono empaquetado | Recurso MT extraído de la APK e inspeccionado. La comprobación en el lanzador se registra por separado en V02-01. |
 | [Descarga pública de v1.0.2](https://github.com/DayronQV/App-Modo-Torneo/releases/download/v1.0.2/modo-torneo-v1.0.2.apk) | Comprobada mediante HTTP 200 sin autenticación. |
 
-### Revisión en Android físico — pendiente
+### Revisión en Android físico — aprobada
 
-La release permanece publicada como *prerelease*. No se ha registrado todavía el resultado de estas comprobaciones en el teléfono. Para completarlas, anota fecha, dispositivo, versión de Android, resultado real y evidencias de cada caso.
+La release permanece publicada como *prerelease*. El **16 de diciembre de 2026** se registra la confirmación de **Dayron Adrian Quiñonez Valencia** de que las cinco comprobaciones siguientes fueron realizadas en el celular y funcionaron correctamente. Esta fecha corresponde al registro de la confirmación; no se especificaron la fecha exacta de ejecución, el modelo del dispositivo ni la versión de Android para esta revisión.
 
 Antes de instalar esta APK, desinstala v1.0.1 porque tiene otra firma. Eso borra su sesión y copia local; inicia sesión con conexión y descarga de nuevo el torneo antes de probar el modo avión.
 
-| Caso | Procedimiento y resultado esperado | Estado |
+| Caso | Resultado confirmado por Dayron | Estado |
 | --- | --- | --- |
-| V02-01 — Instalación e icono | Instalar v1.0.2 y abrirla sin Expo Go. El lanzador debe mostrar el trofeo MT verde sobre fondo oscuro. | Pendiente. |
-| V02-02 — Login sin teclado | Abrir el login con el teclado cerrado. La imagen y el formulario deben distribuirse según la altura disponible, sin recortes ni contenido inaccesible. | Pendiente. |
-| V02-03 — Login con teclado | Enfocar correo y contraseña. La imagen debe reducirse y seguir visible; los campos, sus errores y el botón deben poder alcanzarse, desplazando el contenido si hace falta. Cerrar el teclado y comprobar que se recupera la distribución inicial. | Pendiente. |
-| V02-04 — Autenticación y descarga | Iniciar sesión con una cuenta válida, descargar un torneo y consultar calendario, detalle y tabla. | Pendiente. |
-| V02-05 — Reapertura offline | Sin pulsar «Cerrar sesión», cerrar completamente la app, activar modo avión y reabrirla con permiso offline vigente. Debe conservar la consulta de los datos descargados y su fecha. | Pendiente. |
+| V02-01 — Instalación e icono | Instalación y apertura de v1.0.2 sin Expo Go, con el icono MT visible correctamente en el lanzador. | Aprobado. |
+| V02-02 — Login sin teclado | Imagen y formulario visibles y accesibles, sin recortes, con el teclado cerrado. | Aprobado. |
+| V02-03 — Login con teclado | Imagen reducida y visible al enfocar los campos; formulario y botón accesibles. La distribución se recupera al cerrar el teclado. | Aprobado. |
+| V02-04 — Autenticación y descarga | Inicio de sesión, descarga del torneo y consulta de calendario, detalle y tabla correctos. | Aprobado. |
+| V02-05 — Reapertura offline | Cierre completo y reapertura en modo avión, sin cerrar sesión y con permiso offline vigente; los datos descargados y su fecha se conservan. | Aprobado. |
 
-No se sustituyen las evidencias de v1.0.1 por estas verificaciones técnicas. Los casos anteriores solo se marcarán aprobados cuando se realicen y se incorporen sus resultados reales.
+Estos resultados se basan en la confirmación del responsable de las pruebas. No se adjuntaron nuevas capturas para esta actualización. Se conservan las evidencias de v1.0.1 con su versión original, sin presentarlas como evidencias de v1.0.2.
